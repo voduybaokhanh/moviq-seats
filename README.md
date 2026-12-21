@@ -74,7 +74,9 @@ API (all responses are `{ data }` or `{ error: { code, message } }`):
 
 `tests/api.test.ts` calls the route handlers directly and checks the contract: each failure maps to its HTTP status and the `{ error: { code, message } }` shape, invalid JSON gives 400, and an unexpected error gives a generic 500 with no internal detail (checked by making the 500 echo the error: the test failed).
 
-Not covered: the React components.
+CI (`.github/workflows/ci.yml`) runs lint, tests and build on every push to `main` and on pull requests. It has not run on GitHub yet: I only verified the same three commands locally and from a fresh clone.
+
+The UI was checked by hand in a browser at 320px and desktop width (no horizontal overflow on the three pages). There are no automated tests for the React components.
 
 ## Not done / next with more time
 
