@@ -13,6 +13,9 @@ export const RULES = {
   resendLink: { name: "resend-link", limit: 3, windowSeconds: 600 },
   // Stops one inbox being flooded from many IPs.
   resendLinkPerEmail: { name: "resend-link-email", limit: 3, windowSeconds: 3600 },
+  // Stops one inbox being flooded with confirmation mails by sign-ups from many IPs.
+  signUpPerEmail: { name: "sign-up-email", limit: 5, windowSeconds: 3600 },
+  createEventPerEmail: { name: "create-event-email", limit: 3, windowSeconds: 3600 },
   resendManageLink: { name: "resend-manage-link", limit: 3, windowSeconds: 600 },
   resendManageLinkPerEmail: { name: "resend-manage-link-email", limit: 3, windowSeconds: 3600 },
 } satisfies Record<string, Rule>;

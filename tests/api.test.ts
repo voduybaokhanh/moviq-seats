@@ -11,6 +11,7 @@ import { POST as signUp } from "../app/api/events/[id]/registrations/route";
 import { POST as resendLink } from "../app/api/events/[id]/resend-link/route";
 import { POST as resendManageLink } from "../app/api/events/[id]/resend-manage-link/route";
 import { DELETE as cancel } from "../app/api/registrations/[token]/route";
+import * as verifyRoute from "../app/api/registrations/[token]/verify/route";
 import { DELETE as deleteManaged, GET as getManaged, PATCH as patchManaged } from "../app/api/manage/[token]/route";
 import fs from "node:fs";
 import os from "node:os";
@@ -190,6 +191,35 @@ describe("API contract", () => {
     expect(right.status).toBe(202);
     expect(wrong.status).toBe(202);
     expect(await body(right)).toEqual(await body(wrong));
+  });
+
+  it("confirms an email only through POST, so a mail scanner opening the link cannot confirm it", async () => {
+    const id = await newEvent(5);
+    const signedUp = await signUp(json({ name: "A", email: "verify@x.co" }), ctx({ id }));
+    const created = (await body(signedUp)).data!;
+    const token = created.cancelToken as string;
+    expect(created).toMatchObject({ emailVerified: false });
+
+    expect("GET" in verifyRoute).toBe(false);
+    const first = await verifyRoute.POST(new Request("http://test", { method: "POST" }), ctx({ token }));
+    const again = await verifyRoute.POST(new Request("http://test", { method: "POST" }), ctx({ token }));
+    expect((await body(first)).data).toMatchObject({ emailVerified: true });
+    expect(again.status).toBe(200);
+
+    const unknown = await verifyRoute.POST(new Request("http://test", { method: "POST" }), ctx({ token: "nope" }));
+    expect(unknown.status).toBe(404);
+  });
+
+  it("limits sign-ups per email address across IPs, so an inbox cannot be flooded with confirmation mails", async () => {
+    const id = await newEvent(100);
+    const attempt = (event: string) => signUp(json({ name: "V", email: "victim@x.co" }), ctx({ id: event }));
+    const events = [id, ...(await Promise.all(Array.from({ length: RULES.signUpPerEmail.limit }, () => newEvent(100))))];
+
+    const statuses: number[] = [];
+    for (const event of events) statuses.push((await attempt(event)).status);
+
+    expect(statuses.slice(0, RULES.signUpPerEmail.limit).every((s) => s === 201)).toBe(true);
+    expect(statuses[RULES.signUpPerEmail.limit]).toBe(429);
   });
 
   it("rejects a body that is not valid JSON with 400", async () => {

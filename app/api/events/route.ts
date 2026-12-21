@@ -13,6 +13,11 @@ export function GET(request: Request) {
 export function POST(request: Request) {
   return handle(async () => {
     limitRequest(request, RULES.createEvent);
-    return ok(seats().createEvent(await readJson(request)), 201);
+    const body = await readJson(request);
+    const email = (body as { organizerEmail?: unknown } | null)?.organizerEmail;
+    if (typeof email === "string") {
+      limitRequest(request, RULES.createEventPerEmail, email.trim().toLowerCase().slice(0, 254));
+    }
+    return ok(seats().createEvent(body), 201);
   });
 }

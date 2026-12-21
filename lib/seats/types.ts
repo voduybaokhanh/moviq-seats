@@ -37,6 +37,8 @@ export interface MyRegistration {
   name: string;
   status: RegistrationStatus;
   waitlistPosition: number | null;
+  /** False until the owner of the address confirms it; mail about the spot is held back until then. */
+  emailVerified: boolean;
 }
 
 export interface SignUpResult extends MyRegistration {
@@ -75,9 +77,9 @@ export interface DeleteEventResult {
   removedRegistrations: number;
 }
 
-// Someone moved from the waitlist to confirmed. Carries what a notifier needs;
-// never returned by the HTTP API (it contains the person's email and secret link token).
-export interface PromotedAttendee {
+// What a notifier needs to write to one registered person; never returned by the HTTP API
+// (it contains the person's email and secret link token).
+export interface AttendeeContact {
   name: string;
   email: string;
   cancelToken: string;
@@ -85,6 +87,9 @@ export interface PromotedAttendee {
   eventTitle: string;
   eventStartsAt: string;
 }
+
+// Someone moved from the waitlist to confirmed.
+export type PromotedAttendee = AttendeeContact;
 
 // Someone asked for their private link again; only sent to the email that registered.
 export type LinkRequest = PromotedAttendee & { status: RegistrationStatus };
@@ -113,7 +118,10 @@ export interface OrganizerLink {
 // Hooks must only write to the same database (the mail outbox does): if one throws, the
 // whole change is rolled back, so a change never exists without the mail it promised.
 export interface SeatsHooks {
+  /** Only for addresses that were confirmed. */
   onPromoted?: (promoted: PromotedAttendee) => void;
+  /** Asks the address owner to confirm; the only mail an unconfirmed address ever gets. */
+  onVerifyEmail?: (contact: AttendeeContact) => void;
   onLinkRequested?: (request: LinkRequest) => void;
   onOrganizerLink?: (link: OrganizerLink) => void;
   onRescheduled?: (notice: RescheduledNotice) => void;

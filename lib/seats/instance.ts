@@ -5,6 +5,7 @@ import { clientIp, createRateLimiter, type Rule } from "../rate-limit";
 import { appUrl, getMailer, type Mail } from "../mail/mailer";
 import { drainSoon, enqueueMail } from "../mail/outbox";
 import {
+  confirmEmailMail,
   eventDeletedMail,
   organizerLinkMail,
   promotedMail,
@@ -24,6 +25,7 @@ export function seats() {
   };
   return createSeatsService(db, () => new Date(), {
     onPromoted: (p) => queue(promotedMail(p, appUrl())),
+    onVerifyEmail: (c) => queue(confirmEmailMail(c, appUrl())),
     onLinkRequested: (r) => queue(resendLinkMail(r, appUrl())),
     onOrganizerLink: (o) => queue(organizerLinkMail(o, appUrl())),
     onRescheduled: (n) => queue(rescheduledMail(n, appUrl())),

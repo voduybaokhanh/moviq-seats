@@ -1,4 +1,5 @@
 import type {
+  AttendeeContact,
   DeletedNotice,
   LinkRequest,
   OrganizerLink,
@@ -89,6 +90,23 @@ export function organizerLinkMail(o: OrganizerLink, baseUrl: string): Mail {
       `Manage it (edit, see sign-ups, delete): ${baseUrl}/manage/${o.manageToken}`,
       "",
       "Keep the manage link private: anyone who has it can change or delete the event.",
+    ].join("\n"),
+  };
+}
+
+export function confirmEmailMail(c: AttendeeContact, baseUrl: string): Mail {
+  return {
+    to: c.email,
+    subject: `Confirm your email for ${c.eventTitle}`,
+    text: [
+      `Hi ${c.name},`,
+      "",
+      `This address was used to sign up for "${c.eventTitle}" (${whenUtc(c.eventStartsAt)}).`,
+      "Until you confirm it, we will not send you anything else about the event",
+      "(no seat-opened or time-change emails). To confirm, open your spot and press Confirm:",
+      `${baseUrl}/r/${c.cancelToken}`,
+      "",
+      "If this was not you, ignore this email or cancel the spot on that page.",
     ].join("\n"),
   };
 }

@@ -65,6 +65,12 @@ const MIGRATIONS: string[] = [
 
   CREATE INDEX idx_outbox_due ON outbox (status, next_attempt_at);
   `,
+  `
+  -- Double opt-in: until the address owner presses Confirm, we send that address nothing
+  -- but the confirmation mail. Registrations that already exist count as confirmed.
+  ALTER TABLE registrations ADD COLUMN email_verified_at TEXT;
+  UPDATE registrations SET email_verified_at = created_at;
+  `,
 ];
 
 // `target` lets tests build an older schema and then upgrade it.

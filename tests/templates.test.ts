@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { eventDeletedMail, organizerLinkMail, promotedMail, rescheduledMail, resendLinkMail } from "../lib/mail/templates";
+import { confirmEmailMail, eventDeletedMail, organizerLinkMail, promotedMail, rescheduledMail, resendLinkMail } from "../lib/mail/templates";
 
 it("promotion mail goes to the promoted person and links to their private spot page", () => {
   const mail = promotedMail(
@@ -82,4 +82,23 @@ it("organizer mail carries both the public and the private manage link with a wa
   expect(mail.text).toContain("https://seats.example.com/events/e1");
   expect(mail.text).toContain("https://seats.example.com/manage/mgr1");
   expect(mail.text).toMatch(/private/i);
+});
+
+it("confirmation mail says nothing else is sent until confirmed and links to the spot page", () => {
+  const mail = confirmEmailMail(
+    {
+      name: "Linh",
+      email: "linh@example.com",
+      cancelToken: "tokC",
+      eventId: "e1",
+      eventTitle: "Design review",
+      eventStartsAt: "2027-02-01T18:00:00.000Z",
+    },
+    "https://seats.example.com",
+  );
+
+  expect(mail.to).toBe("linh@example.com");
+  expect(mail.subject).toBe("Confirm your email for Design review");
+  expect(mail.text).toContain("https://seats.example.com/r/tokC");
+  expect(mail.text).toMatch(/will not send you anything else/);
 });

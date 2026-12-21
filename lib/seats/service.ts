@@ -44,7 +44,10 @@ interface RegistrationRow {
   name: string;
   status: RegistrationStatus;
   cancel_token: string;
+  email_verified_at: string | null;
 }
+
+type PromotedRow = PromotedAttendee & { emailVerified: boolean };
 
 const EVENT_WITH_COUNTS = `
   SELECT e.id, e.title, e.starts_at, e.capacity,
@@ -104,7 +107,7 @@ export function createSeatsService(
   function findRegistrationByToken(token: string): RegistrationRow {
     const reg = db
       .prepare(
-        "SELECT id, event_id, name, status, cancel_token FROM registrations WHERE cancel_token = ?",
+        "SELECT id, event_id, name, status, cancel_token, email_verified_at FROM registrations WHERE cancel_token = ?",
       )
       .get(token) as RegistrationRow | undefined;
     if (!reg)
@@ -117,17 +120,18 @@ export function createSeatsService(
   function promoteFromWaitlist(
     eventId: string,
     slots: number,
-  ): PromotedAttendee[] {
+  ): PromotedRow[] {
     if (slots <= 0) return [];
     const rows = db
       .prepare(
-        "SELECT id, name, email, cancel_token FROM registrations WHERE event_id = ? AND status = 'waitlisted' ORDER BY id LIMIT ?",
+        "SELECT id, name, email, cancel_token, email_verified_at FROM registrations WHERE event_id = ? AND status = 'waitlisted' ORDER BY id LIMIT ?",
       )
       .all(eventId, slots) as {
       id: number;
       name: string;
       email: string;
       cancel_token: string;
+      email_verified_at: string | null;
     }[];
     const mark = db.prepare(
       "UPDATE registrations SET status = 'confirmed' WHERE id = ?",
@@ -142,18 +146,22 @@ export function createSeatsService(
       eventId,
       eventTitle: event.title,
       eventStartsAt: event.starts_at,
+      emailVerified: r.email_verified_at !== null,
     }));
   }
 
   // Runs inside the caller's write transaction (see SeatsHooks).
-  function notifyPromoted(promoted: PromotedAttendee[]): void {
-    for (const p of promoted) hooks.onPromoted?.(p);
+  // Unconfirmed addresses get no mail: they may belong to someone who never signed up.
+  function notifyPromoted(promoted: PromotedRow[]): void {
+    for (const { emailVerified, ...contact } of promoted) {
+      if (emailVerified) hooks.onPromoted?.(contact);
+    }
   }
 
-  function registrationsOf(eventId: string) {
+  function verifiedRegistrationsOf(eventId: string) {
     return db
       .prepare(
-        "SELECT name, email, cancel_token FROM registrations WHERE event_id = ? ORDER BY id",
+        "SELECT name, email, cancel_token FROM registrations WHERE event_id = ? AND email_verified_at IS NOT NULL ORDER BY id",
       )
       .all(eventId) as { name: string; email: string; cancel_token: string }[];
   }
@@ -175,6 +183,7 @@ export function createSeatsService(
       name: reg.name,
       status: reg.status,
       waitlistPosition: waitlistPosition(reg),
+      emailVerified: reg.email_verified_at !== null,
     };
   }
 
@@ -267,7 +276,7 @@ export function createSeatsService(
         .transaction((): DeleteEventResult => {
           const event = findEventByManageToken(manageToken);
           // Read before deleting: the cascade removes these rows.
-          for (const r of registrationsOf(event.id)) {
+          for (const r of verifiedRegistrationsOf(event.id)) {
             hooks.onEventDeleted?.({
               name: r.name,
               email: r.email,
@@ -314,7 +323,7 @@ export function createSeatsService(
           if (startsAt !== event.starts_at) {
             // People promoted just now already got a mail that shows the new time.
             const alreadyTold = new Set(promoted.map((p) => p.email));
-            for (const r of registrationsOf(event.id)) {
+            for (const r of verifiedRegistrationsOf(event.id)) {
               if (alreadyTold.has(r.email)) continue;
               hooks.onRescheduled?.({
                 name: r.name,
@@ -428,8 +437,33 @@ export function createSeatsService(
             name: data.name,
             status,
             cancel_token: cancelToken,
+            email_verified_at: null,
           };
+          // The only mail this address gets until its owner confirms it.
+          hooks.onVerifyEmail?.({
+            name: data.name,
+            email: data.email,
+            cancelToken,
+            eventId,
+            eventTitle: event.title,
+            eventStartsAt: event.starts_at,
+          });
           return { ...toMyRegistration(reg), cancelToken };
+        })
+        .immediate();
+    },
+
+    // Idempotent: confirming twice keeps the first confirmation time.
+    verifyEmail(token: string): MyRegistration {
+      return db
+        .transaction((): MyRegistration => {
+          const reg = findRegistrationByToken(token);
+          if (reg.email_verified_at === null) {
+            db.prepare(
+              "UPDATE registrations SET email_verified_at = ? WHERE id = ?",
+            ).run(now().toISOString(), reg.id);
+          }
+          return toMyRegistration(findRegistrationByToken(token));
         })
         .immediate();
     },
@@ -446,12 +480,29 @@ export function createSeatsService(
         const event = findEvent(eventId);
         const reg = db
           .prepare(
-            "SELECT name, status, cancel_token FROM registrations WHERE event_id = ? AND email = ?",
+            "SELECT name, status, cancel_token, email_verified_at FROM registrations WHERE event_id = ? AND email = ?",
           )
           .get(eventId, email) as
-          | { name: string; status: RegistrationStatus; cancel_token: string }
+          | {
+              name: string;
+              status: RegistrationStatus;
+              cancel_token: string;
+              email_verified_at: string | null;
+            }
           | undefined;
         if (!reg) return;
+        if (reg.email_verified_at === null) {
+          // Still unconfirmed: asking for the link repeats the confirmation mail, nothing more.
+          hooks.onVerifyEmail?.({
+            name: reg.name,
+            email,
+            cancelToken: reg.cancel_token,
+            eventId,
+            eventTitle: event.title,
+            eventStartsAt: event.starts_at,
+          });
+          return;
+        }
         hooks.onLinkRequested?.({
           name: reg.name,
           email,
@@ -468,7 +519,7 @@ export function createSeatsService(
     // without the first waitlisted person taking it.
     cancel(token: string): CancelResult {
       const promoted = db
-        .transaction((): PromotedAttendee[] => {
+        .transaction((): PromotedRow[] => {
           const reg = findRegistrationByToken(token);
           db.prepare("DELETE FROM registrations WHERE id = ?").run(reg.id);
           const promoted =

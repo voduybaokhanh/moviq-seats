@@ -11,6 +11,11 @@ export function POST(
   return handle(async () => {
     limitRequest(request, RULES.signUp);
     const { id } = await ctx.params;
-    return ok(seats().signUp(id, await readJson(request)), 201);
+    const body = await readJson(request);
+    const email = (body as { email?: unknown } | null)?.email;
+    if (typeof email === "string") {
+      limitRequest(request, RULES.signUpPerEmail, email.trim().toLowerCase().slice(0, 254));
+    }
+    return ok(seats().signUp(id, body), 201);
   });
 }
