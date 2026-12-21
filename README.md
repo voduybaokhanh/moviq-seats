@@ -122,7 +122,7 @@ Errors: `400 VALIDATION`, `404 *_NOT_FOUND`, `409 ALREADY_REGISTERED | EVENT_STA
 
 I checked these tests catch real bugs by breaking the code on purpose (removing the promotion, the capacity guard, the route's rate-limit call, the transaction around `getEvent`, the cascade, an off-by-one in paging and in the limiter, and others): each time at least one test failed.
 
-CI (`.github/workflows/ci.yml`) runs lint, tests and build on pushes to `main` and on pull requests. It has not run successfully on GitHub: the runs were rejected because of a billing problem on my GitHub account, so I only verified the same three commands locally and from a fresh clone.
+There is no CI. Before submitting I ran `npm run lint`, `npm test` and `npm run build` locally and from a fresh clone.
 
 The UI was checked by hand in a browser at 320px and desktop width. There are no automated tests for the React components.
 
