@@ -63,6 +63,11 @@ export interface UpdateEventResult extends EventSummary {
   promotedCount: number;
 }
 
+export interface DeleteEventResult {
+  /** People who were signed up (confirmed or waiting) and lost their spot; nobody is emailed. */
+  removedRegistrations: number;
+}
+
 // Someone moved from the waitlist to confirmed. Carries what a notifier needs;
 // never returned by the HTTP API (it contains the person's email and secret link token).
 export interface PromotedAttendee {

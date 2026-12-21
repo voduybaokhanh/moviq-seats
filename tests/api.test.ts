@@ -8,7 +8,7 @@ import { GET as getEvent } from "../app/api/events/[id]/route";
 import { POST as signUp } from "../app/api/events/[id]/registrations/route";
 import { POST as resendLink } from "../app/api/events/[id]/resend-link/route";
 import { DELETE as cancel } from "../app/api/registrations/[token]/route";
-import { GET as getManaged, PATCH as patchManaged } from "../app/api/manage/[token]/route";
+import { DELETE as deleteManaged, GET as getManaged, PATCH as patchManaged } from "../app/api/manage/[token]/route";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -151,6 +151,11 @@ describe("API contract", () => {
 
     const wrong = await getManaged(new Request("http://test"), ctx({ token: "wrong" }));
     expect(wrong.status).toBe(404);
+
+    const deleted = await deleteManaged(new Request("http://test", { method: "DELETE" }), ctx({ token: manageToken }));
+    expect(deleted.status).toBe(200);
+    expect((await body(deleted)).data).toEqual({ removedRegistrations: 1 });
+    expect((await getEvent(new Request("http://test"), ctx({ id }))).status).toBe(404);
   });
 
   it("rejects a body that is not valid JSON with 400", async () => {

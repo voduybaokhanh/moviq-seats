@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DeleteEventButton } from "@/components/DeleteEventButton";
 import { EditEventForm } from "@/components/EditEventForm";
 import { LocalTime } from "@/components/LocalTime";
 import { orNotFound, seats } from "@/lib/seats/instance";
@@ -56,6 +57,9 @@ export default async function ManageEventPage({ params }: PageProps<"/manage/[to
           ))}
         </ol>
       )}
+
+      <h2>Delete</h2>
+      <DeleteEventButton token={token} signedUp={event.attendees.length + event.waitlist.length} />
     </>
   );
 }

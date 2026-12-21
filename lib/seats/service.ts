@@ -14,6 +14,7 @@ import type {
   Attendee,
   CancelResult,
   CreatedEvent,
+  DeleteEventResult,
   EventDetail,
   EventSummary,
   LinkRequest,
@@ -210,6 +211,17 @@ export function createSeatsService(
         }
         return { ...toSummary(event), attendees, waitlist };
       })();
+    },
+
+    // Registrations go with the event (ON DELETE CASCADE), so every attendee link stops working.
+    deleteEvent(manageToken: string): DeleteEventResult {
+      return db
+        .transaction((): DeleteEventResult => {
+          const event = findEventByManageToken(manageToken);
+          db.prepare("DELETE FROM events WHERE id = ?").run(event.id);
+          return { removedRegistrations: event.confirmed_count + event.waitlist_count };
+        })
+        .immediate();
     },
 
     // Raising the capacity immediately moves people off the waitlist (first come first

@@ -324,6 +324,34 @@ describe("organizer: view and edit", () => {
   });
 });
 
+describe("organizer: delete", () => {
+  it("removes the event, its registrations and every attendee link", () => {
+    const ev = newEvent(1);
+    const a = svc.signUp(ev.id, person(1));
+    svc.signUp(ev.id, person(2));
+    const other = newEvent(1);
+    svc.signUp(other.id, person(3));
+
+    const result = svc.deleteEvent(ev.manageToken);
+
+    expect(result.removedRegistrations).toBe(2);
+    expectAppError(() => svc.getEvent(ev.id), "EVENT_NOT_FOUND");
+    expectAppError(() => svc.getRegistration(a.cancelToken), "REGISTRATION_NOT_FOUND");
+    expect(db.prepare("SELECT COUNT(*) AS n FROM registrations").get()).toEqual({ n: 1 });
+    expect(svc.getEvent(other.id).attendees).toHaveLength(1);
+  });
+
+  it("cannot be done with a wrong token, an attendee link, or twice", () => {
+    const ev = newEvent(1);
+    const a = svc.signUp(ev.id, person(1));
+    expectAppError(() => svc.deleteEvent("nope"), "EVENT_NOT_FOUND");
+    expectAppError(() => svc.deleteEvent(a.cancelToken), "EVENT_NOT_FOUND");
+
+    svc.deleteEvent(ev.manageToken);
+    expectAppError(() => svc.deleteEvent(ev.manageToken), "EVENT_NOT_FOUND");
+  });
+});
+
 describe("list events", () => {
   it("lists upcoming events soonest first, then past events most recent first", () => {
     const at = (iso: string) =>
