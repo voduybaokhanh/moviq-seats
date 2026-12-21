@@ -1,0 +1,156 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { openDb, type Db } from "../lib/db";
+import { AppError } from "../lib/errors";
+import { createSeatsService, type SeatsService } from "../lib/seats/service";
+
+const NOW = new Date("2027-01-01T00:00:00.000Z");
+const STARTS = "2027-02-01T18:00:00.000Z";
+
+let db: Db;
+let svc: SeatsService;
+
+beforeEach(() => {
+  db = openDb(":memory:");
+  svc = createSeatsService(db, () => NOW);
+});
+
+const person = (n: number) => ({ name: `Person ${n}`, email: `p${n}@example.com` });
+
+function newEvent(capacity: number) {
+  return svc.createEvent({ title: "Meetup", startsAt: STARTS, capacity });
+}
+
+function expectAppError(fn: () => unknown, code: string) {
+  try {
+    fn();
+  } catch (e) {
+    expect(e).toBeInstanceOf(AppError);
+    expect((e as AppError).code).toBe(code);
+    return;
+  }
+  throw new Error(`expected AppError ${code}, nothing thrown`);
+}
+
+describe("sign up", () => {
+  it("confirms attendees while seats remain, then waitlists in order", () => {
+    const ev = newEvent(2);
+    const a = svc.signUp(ev.id, person(1));
+    const b = svc.signUp(ev.id, person(2));
+    const c = svc.signUp(ev.id, person(3));
+    const d = svc.signUp(ev.id, person(4));
+
+    expect([a.status, b.status, c.status, d.status]).toEqual([
+      "confirmed",
+      "confirmed",
+      "waitlisted",
+      "waitlisted",
+    ]);
+    expect([c.waitlistPosition, d.waitlistPosition]).toEqual([1, 2]);
+    expect(svc.getEvent(ev.id).seatsLeft).toBe(0);
+  });
+
+  it("never confirms more people than capacity", () => {
+    const ev = newEvent(3);
+    for (let i = 1; i <= 20; i++) svc.signUp(ev.id, person(i));
+    const detail = svc.getEvent(ev.id);
+    expect(detail.attendees).toHaveLength(3);
+    expect(detail.waitlist).toHaveLength(17);
+  });
+
+  it("treats the same email as a duplicate regardless of case", () => {
+    const ev = newEvent(5);
+    svc.signUp(ev.id, { name: "A", email: "Dup@Example.com" });
+    expectAppError(() => svc.signUp(ev.id, { name: "B", email: "dup@example.COM" }), "ALREADY_REGISTERED");
+  });
+
+  it("rejects bad input and unknown events", () => {
+    const ev = newEvent(1);
+    expectAppError(() => svc.signUp(ev.id, { name: "  ", email: "a@b.co" }), "VALIDATION");
+    expectAppError(() => svc.signUp(ev.id, { name: "A", email: "not-an-email" }), "VALIDATION");
+    expectAppError(() => svc.signUp("missing", person(1)), "EVENT_NOT_FOUND");
+  });
+
+  it("closes sign-ups once the event has started", () => {
+    const ev = newEvent(5);
+    const late = createSeatsService(db, () => new Date("2027-02-01T18:00:00.000Z"));
+    expectAppError(() => late.signUp(ev.id, person(1)), "EVENT_STARTED");
+  });
+
+  it("never exposes email or cancel token in the public event view", () => {
+    const ev = newEvent(1);
+    svc.signUp(ev.id, person(1));
+    expect(JSON.stringify(svc.getEvent(ev.id))).not.toMatch(/example\.com|cancel/i);
+  });
+});
+
+describe("cancel", () => {
+  it("promotes the first waitlisted person when a confirmed attendee cancels", () => {
+    const ev = newEvent(1);
+    const a = svc.signUp(ev.id, person(1));
+    const b = svc.signUp(ev.id, person(2));
+    svc.signUp(ev.id, person(3));
+
+    const result = svc.cancel(a.cancelToken);
+
+    expect(result.promotedName).toBe("Person 2");
+    expect(svc.getRegistration(b.cancelToken).status).toBe("confirmed");
+    const detail = svc.getEvent(ev.id);
+    expect(detail.attendees.map((x) => x.name)).toEqual(["Person 2"]);
+    expect(detail.waitlist.map((x) => [x.name, x.waitlistPosition])).toEqual([["Person 3", 1]]);
+  });
+
+  it("promotes in sign-up order even after a waitlisted person leaves", () => {
+    const ev = newEvent(1);
+    const a = svc.signUp(ev.id, person(1));
+    const b = svc.signUp(ev.id, person(2));
+    svc.signUp(ev.id, person(3));
+    svc.signUp(ev.id, person(4));
+
+    svc.cancel(b.cancelToken); // leaves the waitlist, nobody is promoted
+    const result = svc.cancel(a.cancelToken);
+
+    expect(result.promotedName).toBe("Person 3");
+  });
+
+  it("does not promote anyone when a waitlisted person cancels", () => {
+    const ev = newEvent(1);
+    svc.signUp(ev.id, person(1));
+    const b = svc.signUp(ev.id, person(2));
+
+    expect(svc.cancel(b.cancelToken).promotedName).toBeNull();
+    expect(svc.getEvent(ev.id).attendees).toHaveLength(1);
+  });
+
+  it("leaves the seat free when nobody is waiting", () => {
+    const ev = newEvent(2);
+    const a = svc.signUp(ev.id, person(1));
+    svc.cancel(a.cancelToken);
+    expect(svc.getEvent(ev.id).seatsLeft).toBe(2);
+  });
+
+  it("puts someone who cancels and signs up again at the back of the waitlist", () => {
+    const ev = newEvent(1);
+    const a = svc.signUp(ev.id, person(1));
+    svc.signUp(ev.id, person(2));
+    svc.cancel(a.cancelToken);
+    const again = svc.signUp(ev.id, person(1));
+    expect([again.status, again.waitlistPosition]).toEqual(["waitlisted", 1]);
+  });
+
+  it("rejects an unknown token and a token that was already used", () => {
+    const ev = newEvent(1);
+    const a = svc.signUp(ev.id, person(1));
+    svc.cancel(a.cancelToken);
+    expectAppError(() => svc.cancel(a.cancelToken), "REGISTRATION_NOT_FOUND");
+    expectAppError(() => svc.cancel("nope"), "REGISTRATION_NOT_FOUND");
+  });
+});
+
+describe("create event", () => {
+  it("rejects past dates, zero capacity and empty titles", () => {
+    expectAppError(() => svc.createEvent({ title: "x", startsAt: "2026-12-31T00:00:00.000Z", capacity: 1 }), "VALIDATION");
+    expectAppError(() => svc.createEvent({ title: "x", startsAt: STARTS, capacity: 0 }), "VALIDATION");
+    expectAppError(() => svc.createEvent({ title: " ", startsAt: STARTS, capacity: 1 }), "VALIDATION");
+    expectAppError(() => svc.createEvent({ title: "x", startsAt: "tomorrow", capacity: 1 }), "VALIDATION");
+  });
+});

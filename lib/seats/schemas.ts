@@ -1,0 +1,17 @@
+import { z } from "zod";
+
+export const createEventSchema = z.object({
+  title: z.string().trim().min(1, "Title is required").max(120),
+  // ISO-8601 instant, e.g. 2027-01-15T18:30:00.000Z
+  startsAt: z.iso.datetime({ message: "startsAt must be an ISO-8601 UTC date-time" }),
+  capacity: z.number().int("Capacity must be a whole number").min(1).max(10_000),
+});
+
+export const signUpSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(100),
+  // Lower-cased so the (event, email) uniqueness is case-insensitive.
+  email: z.email().max(254).transform((v) => v.toLowerCase()),
+});
+
+export type CreateEventInput = z.infer<typeof createEventSchema>;
+export type SignUpInput = z.infer<typeof signUpSchema>;
