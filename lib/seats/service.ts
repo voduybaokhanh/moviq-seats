@@ -131,18 +131,22 @@ export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
       return rows.map(toSummary);
     },
 
+    // One read transaction = one snapshot, so the counts and the lists always agree
+    // even when another process writes in between the two queries.
     getEvent(id: string): EventDetail {
-      const summary = toSummary(findEvent(id));
-      const regs = db
-        .prepare("SELECT id, name, status FROM registrations WHERE event_id = ? ORDER BY id")
-        .all(id) as Pick<RegistrationRow, "id" | "name" | "status">[];
-      const attendees: Attendee[] = [];
-      const waitlist: Attendee[] = [];
-      for (const r of regs) {
-        if (r.status === "confirmed") attendees.push({ name: r.name, waitlistPosition: null });
-        else waitlist.push({ name: r.name, waitlistPosition: waitlist.length + 1 });
-      }
-      return { ...summary, attendees, waitlist };
+      return db.transaction((): EventDetail => {
+        const summary = toSummary(findEvent(id));
+        const regs = db
+          .prepare("SELECT id, name, status FROM registrations WHERE event_id = ? ORDER BY id")
+          .all(id) as Pick<RegistrationRow, "id" | "name" | "status">[];
+        const attendees: Attendee[] = [];
+        const waitlist: Attendee[] = [];
+        for (const r of regs) {
+          if (r.status === "confirmed") attendees.push({ name: r.name, waitlistPosition: null });
+          else waitlist.push({ name: r.name, waitlistPosition: waitlist.length + 1 });
+        }
+        return { ...summary, attendees, waitlist };
+      })();
     },
 
     // BEGIN IMMEDIATE takes the write lock before the capacity check, so two
