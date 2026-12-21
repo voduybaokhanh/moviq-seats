@@ -17,6 +17,13 @@ export interface Attendee {
   waitlistPosition: number | null;
 }
 
+export interface EventPage {
+  items: EventSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface EventDetail extends EventSummary {
   attendees: Attendee[];
   waitlist: Attendee[];

@@ -30,7 +30,7 @@ it("server-rendered reads are not blocked while another connection holds the wri
   writerDb.exec("BEGIN IMMEDIATE");
 
   const reader = createSeatsService(readerDb);
-  expect(reader.listEvents()).toHaveLength(1);
+  expect(reader.listEvents().items).toHaveLength(1);
   expect(reader.getEvent(event.id).title).toBe("Reads");
 
   writerDb.exec("ROLLBACK");

@@ -5,7 +5,7 @@ import { createSeatsService } from "../lib/seats/service";
 const db = getDb();
 const svc = createSeatsService(db);
 
-if (svc.listEvents().length > 0) {
+if (svc.listEvents().total > 0) {
   console.log("Database already has events, skipping seed.");
   process.exit(0);
 }

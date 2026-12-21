@@ -1,18 +1,24 @@
 import Link from "next/link";
 import { CreateEventForm } from "@/components/CreateEventForm";
 import { LocalTime } from "@/components/LocalTime";
+import { Pager } from "@/components/Pager";
 import { seats } from "@/lib/seats/instance";
 
 export const dynamic = "force-dynamic";
 
-export default function Home() {
-  const events = seats().listEvents();
+export default async function Home({ searchParams }: PageProps<"/">) {
+  const raw = (await searchParams).page;
+  // A missing or garbage ?page= falls back to the first page instead of erroring.
+  const page = Math.max(1, Number.parseInt(Array.isArray(raw) ? raw[0] : (raw ?? ""), 10) || 1);
+  const { items: events, total, pageSize } = seats().listEvents({ page });
 
   return (
     <>
       <h1>Events</h1>
       {events.length === 0 ? (
-        <p className="muted">No events yet. Create the first one below.</p>
+        <p className="muted">
+          {total === 0 ? "No events yet. Create the first one below." : "No events on this page."}
+        </p>
       ) : (
         <ul className="list">
           {events.map((event) => (
@@ -35,6 +41,7 @@ export default function Home() {
           ))}
         </ul>
       )}
+      <Pager page={page} pageSize={pageSize} total={total} />
 
       <h2>Create an event</h2>
       <CreateEventForm />

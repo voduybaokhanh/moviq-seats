@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // getDb() reads this lazily on first use, so setting it before any handler runs is enough.
 process.env.SEATS_DB_PATH = ":memory:";
 
-import { POST as createEvent } from "../app/api/events/route";
+import { GET as listEvents, POST as createEvent } from "../app/api/events/route";
 import { GET as getEvent } from "../app/api/events/[id]/route";
 import { POST as signUp } from "../app/api/events/[id]/registrations/route";
 import { POST as resendLink } from "../app/api/events/[id]/resend-link/route";
@@ -156,6 +156,18 @@ describe("API contract", () => {
     expect(deleted.status).toBe(200);
     expect((await body(deleted)).data).toEqual({ removedRegistrations: 1 });
     expect((await getEvent(new Request("http://test"), ctx({ id }))).status).toBe(404);
+  });
+
+  it("pages the event list from query-string parameters and rejects bad ones with 400", async () => {
+    await newEvent();
+    await newEvent();
+    const page = await body(await listEvents(new Request("http://test/api/events?page=2&pageSize=1")));
+    expect(page.data).toMatchObject({ page: 2, pageSize: 1 });
+    expect((page.data as unknown as { items: unknown[] }).items).toHaveLength(1);
+
+    const bad = await listEvents(new Request("http://test/api/events?pageSize=500"));
+    expect(bad.status).toBe(400);
+    expect((await body(bad)).error?.code).toBe("VALIDATION");
   });
 
   it("rejects a body that is not valid JSON with 400", async () => {

@@ -4,6 +4,7 @@ import type { Db } from "../db";
 import { AppError } from "../errors";
 import {
   createEventSchema,
+  listEventsSchema,
   resendLinkSchema,
   signUpSchema,
   updateEventSchema,
@@ -16,6 +17,7 @@ import type {
   CreatedEvent,
   DeleteEventResult,
   EventDetail,
+  EventPage,
   EventSummary,
   LinkRequest,
   ManagedAttendee,
@@ -260,16 +262,28 @@ export function createSeatsService(
     },
 
     // Upcoming events first (soonest on top), then past ones (most recent first).
-    listEvents(): EventSummary[] {
-      const rows = db
-        .prepare(
-          `${EVENT_WITH_COUNTS} GROUP BY e.id
-           ORDER BY e.starts_at < @now,
-                    CASE WHEN e.starts_at >= @now THEN e.starts_at END ASC,
-                    e.starts_at DESC`,
-        )
-        .all({ now: now().toISOString() }) as EventRow[];
-      return rows.map(toSummary);
+    listEvents(input: unknown = {}): EventPage {
+      const { page, pageSize } = parse(listEventsSchema, input);
+      return db.transaction((): EventPage => {
+        const rows = db
+          .prepare(
+            `${EVENT_WITH_COUNTS} GROUP BY e.id
+             ORDER BY e.starts_at < @now,
+                      CASE WHEN e.starts_at >= @now THEN e.starts_at END ASC,
+                      e.starts_at DESC,
+                      e.id
+             LIMIT @limit OFFSET @offset`,
+          )
+          .all({
+            now: now().toISOString(),
+            limit: pageSize,
+            offset: (page - 1) * pageSize,
+          }) as EventRow[];
+        const { total } = db.prepare("SELECT COUNT(*) AS total FROM events").get() as {
+          total: number;
+        };
+        return { items: rows.map(toSummary), total, page, pageSize };
+      })();
     },
 
     // One read transaction = one snapshot, so the counts and the lists always agree

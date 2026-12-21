@@ -324,6 +324,48 @@ describe("organizer: view and edit", () => {
   });
 });
 
+describe("list events: pagination", () => {
+  function seedEvents(count: number) {
+    // Hours apart so the order is unambiguous: event 0 is the soonest.
+    for (let i = 0; i < count; i++) {
+      const startsAt = new Date(NOW.getTime() + (i + 1) * 3_600_000).toISOString();
+      svc.createEvent({ title: `E${i}`, startsAt, capacity: 1 });
+    }
+  }
+
+  it("splits the list into pages without losing or repeating events, in the same order", () => {
+    seedEvents(25);
+
+    const pages = [1, 2, 3].map((page) => svc.listEvents({ page, pageSize: 10 }));
+
+    expect(pages.map((p) => p.items.length)).toEqual([10, 10, 5]);
+    expect(pages.every((p) => p.total === 25)).toBe(true);
+    expect(pages.flatMap((p) => p.items.map((e) => e.title))).toEqual(
+      Array.from({ length: 25 }, (_, i) => `E${i}`),
+    );
+  });
+
+  it("defaults to page 1 with 10 per page, and accepts query-string strings", () => {
+    seedEvents(12);
+    expect(svc.listEvents()).toMatchObject({ page: 1, pageSize: 10, total: 12 });
+    expect(svc.listEvents().items).toHaveLength(10);
+    expect(svc.listEvents({ page: "2", pageSize: "5" })).toMatchObject({ page: 2, pageSize: 5 });
+  });
+
+  it("returns an empty page beyond the last one and for no events at all", () => {
+    expect(svc.listEvents()).toMatchObject({ items: [], total: 0 });
+    seedEvents(3);
+    expect(svc.listEvents({ page: 9 })).toMatchObject({ items: [], total: 3, page: 9 });
+  });
+
+  it("rejects page 0, a huge pageSize and non-numbers", () => {
+    expectAppError(() => svc.listEvents({ page: 0 }), "VALIDATION");
+    expectAppError(() => svc.listEvents({ pageSize: 51 }), "VALIDATION");
+    expectAppError(() => svc.listEvents({ page: "abc" }), "VALIDATION");
+    expectAppError(() => svc.listEvents({ page: 1.5 }), "VALIDATION");
+  });
+});
+
 describe("organizer: delete", () => {
   it("removes the event, its registrations and every attendee link", () => {
     const ev = newEvent(1);
@@ -366,7 +408,7 @@ describe("list events", () => {
       db,
       () => new Date("2027-01-20T00:00:00.000Z"),
     );
-    expect(later.listEvents().map((e) => e.startsAt)).toEqual([
+    expect(later.listEvents().items.map((e) => e.startsAt)).toEqual([
       "2027-02-01T00:00:00.000Z",
       "2027-03-01T00:00:00.000Z",
       "2027-01-10T00:00:00.000Z",

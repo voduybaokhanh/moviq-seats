@@ -31,6 +31,17 @@ export const signUpSchema = z.object({
 
 export const resendLinkSchema = z.object({ email: emailSchema });
 
+// Query-string values arrive as strings, hence coerce.
+export const listEventsSchema = z.object({
+  page: z.coerce.number().int("page must be a whole number").min(1, "page starts at 1").default(1),
+  pageSize: z.coerce
+    .number()
+    .int("pageSize must be a whole number")
+    .min(1, "pageSize must be at least 1")
+    .max(50, "pageSize must be at most 50")
+    .default(10),
+});
+
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;
