@@ -6,6 +6,8 @@ export interface Mail {
   to: string;
   subject: string;
   text: string;
+  /** Stable id for this exact mail; a retry reuses it, so receivers can spot a duplicate. */
+  messageId?: string;
 }
 
 export interface Mailer {
@@ -28,7 +30,13 @@ export function transportMailer(
 ): Mailer {
   return {
     async send(mail) {
-      await transport.sendMail({ from, to: mail.to, subject: mail.subject, text: mail.text });
+      await transport.sendMail({
+        from,
+        to: mail.to,
+        subject: mail.subject,
+        text: mail.text,
+        ...(mail.messageId ? { messageId: mail.messageId } : {}),
+      });
     },
   };
 }

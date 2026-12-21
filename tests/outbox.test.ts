@@ -70,6 +70,26 @@ describe("outbox", () => {
     expect(await drainOutbox(db, mailer, now)).toEqual({ sent: 0, retrying: 0, failed: 0 });
   });
 
+  it("sends every retry of a mail with the same Message-ID, and different mails with different ones", async () => {
+    const ids: (string | undefined)[] = [];
+    let fail = true;
+    const mailer: Mailer = {
+      async send(m) {
+        ids.push(m.messageId);
+        if (fail && m.to === "u1@example.com") throw new Error("down");
+      },
+    };
+    enqueueMail(db, mail(1), now());
+    enqueueMail(db, mail(2), now());
+
+    await drainOutbox(db, mailer, now); // mail 1 fails, mail 2 goes out
+    fail = false;
+    clock += 61_000;
+    await drainOutbox(db, mailer, now); // mail 1 retried
+
+    expect(ids).toEqual(["<outbox-1@seats.local>", "<outbox-2@seats.local>", "<outbox-1@seats.local>"]);
+  });
+
   it("keeps only an error code, never the mail server's message", async () => {
     const { mailer } = recorder(() => new Error("550 rejected: victim@example.com"));
     enqueueMail(db, mail(1), now());

@@ -27,9 +27,11 @@
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/smtp-server": "^3.5.13",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "jsdom": "^29.1.1",
+    "smtp-server": "^3.22.1",
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"

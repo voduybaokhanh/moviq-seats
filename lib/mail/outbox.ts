@@ -62,7 +62,15 @@ export async function drainOutbox(
 
   for (const row of claimDue(db, now())) {
     try {
-      await mailer.send({ to: row.to_email, subject: row.subject, text: row.body });
+      await mailer.send({
+        to: row.to_email,
+        subject: row.subject,
+        text: row.body,
+        // Same id on every retry of this row. SMTP cannot promise exactly-once delivery
+        // (a crash after the server accepted the mail but before we record it re-sends),
+        // but a stable Message-ID lets mail systems and clients drop the duplicate.
+        messageId: `<outbox-${row.id}@seats.local>`,
+      });
       db.prepare("UPDATE outbox SET status = 'sent', attempts = ?, sent_at = ? WHERE id = ?").run(
         row.attempts + 1,
         now().toISOString(),
