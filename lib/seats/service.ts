@@ -110,14 +110,24 @@ export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
         throw new AppError("VALIDATION", "Event must start in the future");
       }
       const id = randomUUID();
+      // starts_at is normalised so string comparison in SQL (listEvents ordering) matches time order.
+      const startsAt = new Date(data.startsAt).toISOString();
       db.prepare(
         "INSERT INTO events (id, title, starts_at, capacity, created_at) VALUES (?, ?, ?, ?, ?)",
-      ).run(id, data.title, data.startsAt, data.capacity, now().toISOString());
+      ).run(id, data.title, startsAt, data.capacity, now().toISOString());
       return toSummary(findEvent(id));
     },
 
+    // Upcoming events first (soonest on top), then past ones (most recent first).
     listEvents(): EventSummary[] {
-      const rows = db.prepare(`${EVENT_WITH_COUNTS} GROUP BY e.id ORDER BY e.starts_at`).all() as EventRow[];
+      const rows = db
+        .prepare(
+          `${EVENT_WITH_COUNTS} GROUP BY e.id
+           ORDER BY e.starts_at < @now,
+                    CASE WHEN e.starts_at >= @now THEN e.starts_at END ASC,
+                    e.starts_at DESC`,
+        )
+        .all({ now: now().toISOString() }) as EventRow[];
       return rows.map(toSummary);
     },
 

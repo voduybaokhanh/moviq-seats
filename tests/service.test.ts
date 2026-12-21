@@ -146,6 +146,25 @@ describe("cancel", () => {
   });
 });
 
+describe("list events", () => {
+  it("lists upcoming events soonest first, then past events most recent first", () => {
+    const at = (iso: string) => svc.createEvent({ title: iso, startsAt: iso, capacity: 1 }).title;
+    at("2027-03-01T00:00:00.000Z");
+    at("2027-01-10T00:00:00.000Z");
+    at("2027-02-01T00:00:00Z"); // no milliseconds: must still sort by real time
+    at("2027-01-02T00:00:00.000Z");
+
+    // Four weeks later, the first two events are in the past.
+    const later = createSeatsService(db, () => new Date("2027-01-20T00:00:00.000Z"));
+    expect(later.listEvents().map((e) => e.startsAt)).toEqual([
+      "2027-02-01T00:00:00.000Z",
+      "2027-03-01T00:00:00.000Z",
+      "2027-01-10T00:00:00.000Z",
+      "2027-01-02T00:00:00.000Z",
+    ]);
+  });
+});
+
 describe("create event", () => {
   it("rejects past dates, zero capacity and empty titles", () => {
     expectAppError(() => svc.createEvent({ title: "x", startsAt: "2026-12-31T00:00:00.000Z", capacity: 1 }), "VALIDATION");
