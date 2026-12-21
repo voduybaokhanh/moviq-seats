@@ -163,7 +163,10 @@ There is no CI. Before submitting I ran `npm run lint`, `npm test` and `npm run 
 
 ## Time spent
 
-TODO: fill in the real hours before submitting.
+About 1 hour 45 minutes in total (started coding at 9:45, last commit at 11:29, same day).
+
+- The requested scope (create an event, event page, sign-up with waitlist, cancel with promotion, tests, README) was working about 40 minutes in, at roughly 10:25.
+- The rest went on extras that the brief did not ask for: email on promotion and the other notices, resend-link, rate limiting, organizer edit and delete, pagination, a retrying email outbox, email confirmation, and the extra tests and README sections for them. Those are listed under "Assumptions" and "Key decisions" so they can be ignored when judging the core.
 
 ## AI usage notes
 
