@@ -4,6 +4,7 @@ import type { Db } from "../db";
 import { AppError } from "../errors";
 import {
   createEventSchema,
+  resendLinkSchema,
   signUpSchema,
   type CreateEventInput,
   type SignUpInput,
@@ -13,6 +14,7 @@ import type {
   CancelResult,
   EventDetail,
   EventSummary,
+  LinkRequest,
   MyRegistration,
   PromotedAttendee,
   RegistrationStatus,
@@ -265,6 +267,35 @@ export function createSeatsService(
 
     getRegistration(token: string): MyRegistration {
       return toMyRegistration(findRegistrationByToken(token));
+    },
+
+    // Always succeeds for a known event, whether or not the email is registered,
+    // so the response cannot be used to find out who signed up.
+    requestLink(eventId: string, input: unknown): void {
+      const { email } = parse(resendLinkSchema, input);
+      const event = findEvent(eventId);
+      const reg = db
+        .prepare(
+          "SELECT name, status, cancel_token FROM registrations WHERE event_id = ? AND email = ?",
+        )
+        .get(eventId, email) as
+        | { name: string; status: RegistrationStatus; cancel_token: string }
+        | undefined;
+      if (!reg) return;
+      const request: LinkRequest = {
+        name: reg.name,
+        email,
+        status: reg.status,
+        cancelToken: reg.cancel_token,
+        eventId,
+        eventTitle: event.title,
+        eventStartsAt: event.starts_at,
+      };
+      try {
+        hooks.onLinkRequested?.(request);
+      } catch (e) {
+        console.error("onLinkRequested hook failed", e);
+      }
     },
 
     // Delete + promote happen in one transaction, so a seat is never freed

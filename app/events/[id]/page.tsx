@@ -1,4 +1,5 @@
 import { LocalTime } from "@/components/LocalTime";
+import { ResendLinkForm } from "@/components/ResendLinkForm";
 import { SignupForm } from "@/components/SignupForm";
 import { orNotFound, seats } from "@/lib/seats/instance";
 
@@ -56,6 +57,9 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
       ) : (
         <SignupForm eventId={event.id} isFull={isFull} />
       )}
+
+      <h2>Lost your link?</h2>
+      <ResendLinkForm eventId={event.id} />
     </>
   );
 }

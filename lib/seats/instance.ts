@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "../db";
 import { AppError } from "../errors";
 import { appUrl, getMailer, type Mail } from "../mail/mailer";
-import { promotedMail } from "../mail/templates";
+import { promotedMail, resendLinkMail } from "../mail/templates";
 import { createSeatsService } from "./service";
 
 // Fire-and-forget: the HTTP request must not wait for, or fail because of, the mail server.
@@ -19,6 +19,7 @@ function sendInBackground(mail: Mail): void {
 export function seats() {
   return createSeatsService(getDb(), () => new Date(), {
     onPromoted: (p) => sendInBackground(promotedMail(p, appUrl())),
+    onLinkRequested: (r) => sendInBackground(resendLinkMail(r, appUrl())),
   });
 }
 

@@ -6,6 +6,7 @@ process.env.SEATS_DB_PATH = ":memory:";
 import { POST as createEvent } from "../app/api/events/route";
 import { GET as getEvent } from "../app/api/events/[id]/route";
 import { POST as signUp } from "../app/api/events/[id]/registrations/route";
+import { POST as resendLink } from "../app/api/events/[id]/resend-link/route";
 import { DELETE as cancel } from "../app/api/registrations/[token]/route";
 import fs from "node:fs";
 import os from "node:os";
@@ -94,6 +95,18 @@ describe("API contract", () => {
       expect(typeof payload.error?.message).toBe("string");
       expect(payload).not.toHaveProperty("data");
     }
+  });
+
+  it("answers a resend-link request identically for registered and unknown emails", async () => {
+    const id = await newEvent();
+    await signUp(json({ name: "A", email: "known@x.co" }), ctx({ id }));
+
+    const known = await resendLink(json({ email: "known@x.co" }), ctx({ id }));
+    const unknown = await resendLink(json({ email: "stranger@x.co" }), ctx({ id }));
+
+    expect(known.status).toBe(202);
+    expect(unknown.status).toBe(202);
+    expect(await body(known)).toEqual(await body(unknown));
   });
 
   it("rejects a body that is not valid JSON with 400", async () => {

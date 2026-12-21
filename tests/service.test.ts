@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { openDb, type Db } from "../lib/db";
 import { AppError } from "../lib/errors";
 import { createSeatsService, type SeatsService } from "../lib/seats/service";
-import type { PromotedAttendee } from "../lib/seats/types";
+import type { LinkRequest, PromotedAttendee } from "../lib/seats/types";
 
 const NOW = new Date("2027-01-01T00:00:00.000Z");
 const STARTS = "2027-02-01T18:00:00.000Z";
@@ -210,6 +210,51 @@ describe("promotion hook", () => {
     expect(s.cancel(a.cancelToken).promotedName).toBe("Person 2");
     expect(s.getRegistration(b.cancelToken).status).toBe("confirmed");
     quiet.mockRestore();
+  });
+});
+
+describe("resend link", () => {
+  function withLinkHook(onLinkRequested: (r: LinkRequest) => void) {
+    return createSeatsService(db, () => NOW, { onLinkRequested });
+  }
+
+  it("sends the registered person their own link, matching the email case-insensitively", () => {
+    const requests: LinkRequest[] = [];
+    const s = withLinkHook((r) => requests.push(r));
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const a = s.signUp(ev.id, { name: "Ann", email: "ann@example.com" });
+
+    s.requestLink(ev.id, { email: "ANN@Example.com" });
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ email: "ann@example.com", status: "confirmed", cancelToken: a.cancelToken });
+  });
+
+  it("does nothing, and does not reveal it, for an email that is not registered", () => {
+    const requests: LinkRequest[] = [];
+    const s = withLinkHook((r) => requests.push(r));
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+
+    expect(() => s.requestLink(ev.id, { email: "nobody@example.com" })).not.toThrow();
+    expect(requests).toEqual([]);
+  });
+
+  it("only sends a link for the event that was asked about", () => {
+    const requests: LinkRequest[] = [];
+    const s = withLinkHook((r) => requests.push(r));
+    const one = s.createEvent({ title: "One", startsAt: STARTS, capacity: 1 });
+    const two = s.createEvent({ title: "Two", startsAt: STARTS, capacity: 1 });
+    s.signUp(one.id, person(1));
+
+    s.requestLink(two.id, { email: person(1).email });
+
+    expect(requests).toEqual([]);
+  });
+
+  it("validates the email and the event", () => {
+    const ev = newEvent(1);
+    expectAppError(() => svc.requestLink(ev.id, { email: "nope" }), "VALIDATION");
+    expectAppError(() => svc.requestLink("missing", { email: "a@b.co" }), "EVENT_NOT_FOUND");
   });
 });
 

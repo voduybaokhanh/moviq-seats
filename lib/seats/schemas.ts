@@ -13,14 +13,18 @@ export const createEventSchema = z.object({
     .max(10_000),
 });
 
+// Lower-cased so the (event, email) uniqueness is case-insensitive.
+const emailSchema = z
+  .email()
+  .max(254)
+  .transform((v) => v.toLowerCase());
+
 export const signUpSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
-  // Lower-cased so the (event, email) uniqueness is case-insensitive.
-  email: z
-    .email()
-    .max(254)
-    .transform((v) => v.toLowerCase()),
+  email: emailSchema,
 });
+
+export const resendLinkSchema = z.object({ email: emailSchema });
 
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;

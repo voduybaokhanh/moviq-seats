@@ -52,8 +52,12 @@ export interface PromotedAttendee {
   eventStartsAt: string;
 }
 
+// Someone asked for their private link again; only sent to the email that registered.
+export type LinkRequest = PromotedAttendee & { status: RegistrationStatus };
+
 // Side effects the service triggers after a change has been committed.
 // They are fire-and-forget: a failing hook never undoes or fails the change.
 export interface SeatsHooks {
   onPromoted?: (promoted: PromotedAttendee) => void;
+  onLinkRequested?: (request: LinkRequest) => void;
 }
