@@ -7,7 +7,12 @@ import { POST as createEvent } from "../app/api/events/route";
 import { GET as getEvent } from "../app/api/events/[id]/route";
 import { POST as signUp } from "../app/api/events/[id]/registrations/route";
 import { DELETE as cancel } from "../app/api/registrations/[token]/route";
-import { handle } from "../lib/http";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { openDb } from "../lib/db";
+import { handle, ok } from "../lib/http";
+import { createSeatsService } from "../lib/seats/service";
 
 const json = (body: unknown) =>
   new Request("http://test/api", { method: "POST", body: JSON.stringify(body) });
@@ -59,6 +64,37 @@ describe("API contract", () => {
     const res = await createEvent(new Request("http://test/api", { method: "POST", body: "{oops" }));
     expect(res.status).toBe(400);
     expect((await body(res)).error?.code).toBe("VALIDATION");
+  });
+
+  it("returns 503 (not 500) when another writer holds the database lock", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "seats-busy-"));
+    const file = path.join(dir, "busy.db");
+    const holder = openDb(file);
+    const waiter = openDb(file);
+    const event = createSeatsService(holder).createEvent({
+      title: "Busy",
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      capacity: 1,
+    });
+    waiter.pragma("busy_timeout = 0");
+    holder.exec("BEGIN IMMEDIATE"); // holds the write lock
+
+    const res = await handle(() => {
+      createSeatsService(waiter).signUp(event.id, { name: "A", email: "a@x.co" });
+      return ok(null);
+    });
+
+    expect(res.status).toBe(503);
+    const payload = await body(res);
+    expect(payload.error?.code).toBe("BUSY");
+    expect(JSON.stringify(payload)).not.toMatch(/SQLITE|locked/i);
+
+    holder.exec("ROLLBACK");
+    holder.close();
+    waiter.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+    log.mockRestore();
   });
 
   it("returns a generic 500 for unexpected errors and logs the detail server-side only", async () => {

@@ -4,9 +4,11 @@ export type ErrorCode =
   | "REGISTRATION_NOT_FOUND"
   | "ALREADY_REGISTERED"
   | "EVENT_STARTED"
+  | "BUSY"
   | "INTERNAL";
 
 const STATUS: Record<ErrorCode, number> = {
+  BUSY: 503,
   VALIDATION: 400,
   EVENT_NOT_FOUND: 404,
   REGISTRATION_NOT_FOUND: 404,
