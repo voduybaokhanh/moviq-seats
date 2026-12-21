@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api-client";
-import type { EventSummary } from "@/lib/seats/types";
+import type { CreatedEvent } from "@/lib/seats/types";
 import { useSubmit } from "./useSubmit";
 
 export function CreateEventForm() {
@@ -13,7 +13,7 @@ export function CreateEventForm() {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     return run(async () => {
-      const event = await api<EventSummary>("/api/events", {
+      const event = await api<CreatedEvent>("/api/events", {
         method: "POST",
         body: {
           title: form.get("title"),
@@ -22,7 +22,8 @@ export function CreateEventForm() {
           capacity: Number(form.get("capacity")),
         },
       });
-      router.push(`/events/${event.id}`);
+      // The manage URL is the organizer's only key, so send them straight to it.
+      router.push(`/manage/${event.manageToken}`);
     });
   }
 
