@@ -44,6 +44,27 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (key, window_start)
   );
   `,
+  `
+  -- Optional: lets the organizer get the manage link by email, now and when it is lost.
+  ALTER TABLE events ADD COLUMN organizer_email TEXT;
+
+  -- Mail waiting to be sent. Rows are written in the same transaction as the change that
+  -- caused them (see lib/mail/outbox.ts), so a crash cannot lose an email.
+  CREATE TABLE outbox (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    to_email        TEXT NOT NULL,
+    subject         TEXT NOT NULL,
+    body            TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'failed')),
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TEXT NOT NULL,
+    last_error      TEXT,
+    created_at      TEXT NOT NULL,
+    sent_at         TEXT
+  );
+
+  CREATE INDEX idx_outbox_due ON outbox (status, next_attempt_at);
+  `,
 ];
 
 // `target` lets tests build an older schema and then upgrade it.

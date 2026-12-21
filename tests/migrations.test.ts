@@ -17,12 +17,28 @@ it("upgrading from schema v1 gives every existing event a unique manage token", 
   expect(tokens).toHaveLength(2);
   expect(tokens.every((r) => r.t.length === 48)).toBe(true);
   expect(new Set(tokens.map((r) => r.t)).size).toBe(2);
-  expect(db.pragma("user_version", { simple: true })).toBe(2);
+  expect(db.pragma("user_version", { simple: true })).toBe(3);
 });
 
 it("running migrate twice changes nothing", () => {
   const db = new Database(":memory:");
   migrate(db);
   migrate(db);
-  expect(db.pragma("user_version", { simple: true })).toBe(2);
+  expect(db.pragma("user_version", { simple: true })).toBe(3);
+});
+
+it("upgrading from schema v2 keeps existing events and adds the outbox and organizer email", () => {
+  const db = new Database(":memory:");
+  migrate(db, 2);
+  db.prepare(
+    "INSERT INTO events (id, title, starts_at, capacity, created_at, manage_token) VALUES ('a', 'Old', '2027-01-01T00:00:00.000Z', 1, '2026-01-01T00:00:00.000Z', 'tok')",
+  ).run();
+
+  migrate(db);
+
+  expect(db.prepare("SELECT title, organizer_email AS e FROM events").get()).toEqual({ title: "Old", e: null });
+  db.prepare(
+    "INSERT INTO outbox (to_email, subject, body, next_attempt_at, created_at) VALUES ('a@b.co', 's', 'b', 'n', 'c')",
+  ).run();
+  expect(db.prepare("SELECT status, attempts FROM outbox").get()).toEqual({ status: "pending", attempts: 0 });
 });
