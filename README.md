@@ -10,7 +10,7 @@ Needs Node 20.9+ (developed on Node 24).
 npm install
 npm run seed   # optional: 3 demo events (safe to re-run, skips if events exist)
 npm run dev    # http://localhost:3000
-npm test       # 14 tests
+npm test       # 18 tests
 ```
 
 The SQLite file is created at `data/seats.db` on first start. Override with `SEATS_DB_PATH`.
@@ -71,6 +71,8 @@ API (all responses are `{ data }` or `{ error: { code, message } }`):
 `tests/service.test.ts` covers the logic where bugs would hurt: capacity is never exceeded, waitlist order is FIFO (also after a waitlisted person leaves), cancelling a waitlisted person promotes nobody, a used token fails, duplicate emails (case-insensitive), validation, closed sign-ups, and that email and token never appear in the public view. I checked the tests catch real bugs by removing the promotion line and the capacity check: 2 and 5 tests failed respectively.
 
 `tests/concurrency.test.ts` starts 10 separate Node processes that sign up at once against one DB file with capacity 3, and expects exactly 3 confirmed and 7 waitlisted. With `signUp` switched to a plain (non-`IMMEDIATE`) transaction it failed with `SQLITE_BUSY` in 2 of 3 runs, so it detects a missing lock but is not guaranteed to fail every time.
+
+`tests/api.test.ts` calls the route handlers directly and checks the contract: each failure maps to its HTTP status and the `{ error: { code, message } }` shape, invalid JSON gives 400, and an unexpected error gives a generic 500 with no internal detail (checked by making the 500 echo the error: the test failed).
 
 Not covered: the React components.
 
