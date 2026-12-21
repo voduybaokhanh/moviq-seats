@@ -14,7 +14,9 @@ import type {
   EventDetail,
   EventSummary,
   MyRegistration,
+  PromotedAttendee,
   RegistrationStatus,
+  SeatsHooks,
   SignUpResult,
 } from "./types";
 
@@ -67,7 +69,11 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
 }
 
 // `now` is injected so tests do not depend on the wall clock.
-export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
+export function createSeatsService(
+  db: Db,
+  now: () => Date = () => new Date(),
+  hooks: SeatsHooks = {},
+) {
   function findEvent(id: string): EventRow {
     const row = db
       .prepare(`${EVENT_WITH_COUNTS} WHERE e.id = ? GROUP BY e.id`)
@@ -95,6 +101,50 @@ export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
     if (!reg)
       throw new AppError("REGISTRATION_NOT_FOUND", "Registration not found");
     return reg;
+  }
+
+  // Moves the first `slots` waitlisted people (sign-up order) to confirmed.
+  // Must run inside the caller's write transaction.
+  function promoteFromWaitlist(
+    eventId: string,
+    slots: number,
+  ): PromotedAttendee[] {
+    if (slots <= 0) return [];
+    const rows = db
+      .prepare(
+        "SELECT id, name, email, cancel_token FROM registrations WHERE event_id = ? AND status = 'waitlisted' ORDER BY id LIMIT ?",
+      )
+      .all(eventId, slots) as {
+      id: number;
+      name: string;
+      email: string;
+      cancel_token: string;
+    }[];
+    const mark = db.prepare(
+      "UPDATE registrations SET status = 'confirmed' WHERE id = ?",
+    );
+    for (const r of rows) mark.run(r.id);
+    if (rows.length === 0) return [];
+    const event = findEvent(eventId);
+    return rows.map((r) => ({
+      name: r.name,
+      email: r.email,
+      cancelToken: r.cancel_token,
+      eventId,
+      eventTitle: event.title,
+      eventStartsAt: event.starts_at,
+    }));
+  }
+
+  // Called after the transaction committed. A broken hook must not fail the request.
+  function notifyPromoted(promoted: PromotedAttendee[]): void {
+    for (const p of promoted) {
+      try {
+        hooks.onPromoted?.(p);
+      } catch (e) {
+        console.error("onPromoted hook failed", e);
+      }
+    }
   }
 
   function toMyRegistration(reg: RegistrationRow): MyRegistration {
@@ -220,24 +270,17 @@ export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
     // Delete + promote happen in one transaction, so a seat is never freed
     // without the first waitlisted person taking it.
     cancel(token: string): CancelResult {
-      return db
-        .transaction((): CancelResult => {
+      const promoted = db
+        .transaction((): PromotedAttendee[] => {
           const reg = findRegistrationByToken(token);
           db.prepare("DELETE FROM registrations WHERE id = ?").run(reg.id);
-          if (reg.status !== "confirmed") return { promotedName: null };
-
-          const next = db
-            .prepare(
-              "SELECT id, name FROM registrations WHERE event_id = ? AND status = 'waitlisted' ORDER BY id LIMIT 1",
-            )
-            .get(reg.event_id) as { id: number; name: string } | undefined;
-          if (!next) return { promotedName: null };
-          db.prepare(
-            "UPDATE registrations SET status = 'confirmed' WHERE id = ?",
-          ).run(next.id);
-          return { promotedName: next.name };
+          return reg.status === "confirmed"
+            ? promoteFromWaitlist(reg.event_id, 1)
+            : [];
         })
         .immediate();
+      notifyPromoted(promoted);
+      return { promotedName: promoted[0]?.name ?? null };
     },
   };
 }

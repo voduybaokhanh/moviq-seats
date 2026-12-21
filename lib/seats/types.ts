@@ -40,3 +40,20 @@ export interface CancelResult {
   /** Name of the waitlisted person who got the freed seat, if any. */
   promotedName: string | null;
 }
+
+// Someone moved from the waitlist to confirmed. Carries what a notifier needs;
+// never returned by the HTTP API (it contains the person's email and secret link token).
+export interface PromotedAttendee {
+  name: string;
+  email: string;
+  cancelToken: string;
+  eventId: string;
+  eventTitle: string;
+  eventStartsAt: string;
+}
+
+// Side effects the service triggers after a change has been committed.
+// They are fire-and-forget: a failing hook never undoes or fails the change.
+export interface SeatsHooks {
+  onPromoted?: (promoted: PromotedAttendee) => void;
+}

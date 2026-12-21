@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { openDb, type Db } from "../lib/db";
 import { AppError } from "../lib/errors";
 import { createSeatsService, type SeatsService } from "../lib/seats/service";
+import type { PromotedAttendee } from "../lib/seats/types";
 
 const NOW = new Date("2027-01-01T00:00:00.000Z");
 const STARTS = "2027-02-01T18:00:00.000Z";
@@ -162,6 +163,53 @@ describe("cancel", () => {
     svc.cancel(a.cancelToken);
     expectAppError(() => svc.cancel(a.cancelToken), "REGISTRATION_NOT_FOUND");
     expectAppError(() => svc.cancel("nope"), "REGISTRATION_NOT_FOUND");
+  });
+});
+
+describe("promotion hook", () => {
+  function withHook(onPromoted: (p: PromotedAttendee) => void) {
+    return createSeatsService(db, () => NOW, { onPromoted });
+  }
+
+  it("tells the hook who was promoted, with a token that opens their confirmed spot", () => {
+    const promoted: PromotedAttendee[] = [];
+    const s = withHook((p) => promoted.push(p));
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const a = s.signUp(ev.id, person(1));
+    s.signUp(ev.id, person(2));
+
+    s.cancel(a.cancelToken);
+
+    expect(promoted).toHaveLength(1);
+    expect(promoted[0]).toMatchObject({ name: "Person 2", email: "p2@example.com", eventTitle: "Meetup" });
+    expect(s.getRegistration(promoted[0].cancelToken).status).toBe("confirmed");
+  });
+
+  it("does not call the hook when nobody is promoted", () => {
+    const promoted: PromotedAttendee[] = [];
+    const s = withHook((p) => promoted.push(p));
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const a = s.signUp(ev.id, person(1));
+    const b = s.signUp(ev.id, person(2));
+
+    s.cancel(b.cancelToken); // waitlisted person leaves
+    s.cancel(a.cancelToken); // nobody left to promote
+
+    expect(promoted).toEqual([]);
+  });
+
+  it("still completes the cancel when the hook throws", () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const s = withHook(() => {
+      throw new Error("mail server down");
+    });
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const a = s.signUp(ev.id, person(1));
+    const b = s.signUp(ev.id, person(2));
+
+    expect(s.cancel(a.cancelToken).promotedName).toBe("Person 2");
+    expect(s.getRegistration(b.cancelToken).status).toBe("confirmed");
+    quiet.mockRestore();
   });
 });
 

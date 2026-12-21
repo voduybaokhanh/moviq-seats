@@ -1,11 +1,25 @@
 import { notFound } from "next/navigation";
 import { getDb } from "../db";
 import { AppError } from "../errors";
+import { appUrl, getMailer, type Mail } from "../mail/mailer";
+import { promotedMail } from "../mail/templates";
 import { createSeatsService } from "./service";
+
+// Fire-and-forget: the HTTP request must not wait for, or fail because of, the mail server.
+// Only the error code is logged: error messages from mail servers can contain addresses.
+function sendInBackground(mail: Mail): void {
+  getMailer()
+    .send(mail)
+    .catch((e: { code?: string }) => {
+      console.error("Mail send failed", { code: e?.code ?? "UNKNOWN" });
+    });
+}
 
 // Single entry point for route handlers and server components.
 export function seats() {
-  return createSeatsService(getDb());
+  return createSeatsService(getDb(), () => new Date(), {
+    onPromoted: (p) => sendInBackground(promotedMail(p, appUrl())),
+  });
 }
 
 // For server-rendered pages: a missing event/registration becomes the 404 page.
