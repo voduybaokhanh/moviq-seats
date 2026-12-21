@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../lib/db";
 import { AppError } from "../lib/errors";
 import { createSeatsService, type SeatsService } from "../lib/seats/service";
-import type { LinkRequest, PromotedAttendee } from "../lib/seats/types";
+import type {
+  DeletedNotice,
+  LinkRequest,
+  PromotedAttendee,
+  RescheduledNotice,
+} from "../lib/seats/types";
 
 const NOW = new Date("2027-01-01T00:00:00.000Z");
 const STARTS = "2027-02-01T18:00:00.000Z";
@@ -363,6 +368,90 @@ describe("list events: pagination", () => {
     expectAppError(() => svc.listEvents({ pageSize: 51 }), "VALIDATION");
     expectAppError(() => svc.listEvents({ page: "abc" }), "VALIDATION");
     expectAppError(() => svc.listEvents({ page: 1.5 }), "VALIDATION");
+  });
+});
+
+describe("organizer: change notifications", () => {
+  const LATER = "2027-02-02T18:00:00.000Z";
+
+  function withNotices() {
+    const rescheduled: RescheduledNotice[] = [];
+    const deleted: DeletedNotice[] = [];
+    const promoted: PromotedAttendee[] = [];
+    const s = createSeatsService(db, () => NOW, {
+      onRescheduled: (n) => rescheduled.push(n),
+      onEventDeleted: (n) => deleted.push(n),
+      onPromoted: (p) => promoted.push(p),
+    });
+    return { s, rescheduled, deleted, promoted };
+  }
+
+  it("tells everyone signed up, confirmed and waiting, when the start time changes", () => {
+    const { s, rescheduled } = withNotices();
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    s.signUp(ev.id, person(1));
+    s.signUp(ev.id, person(2)); // waitlisted
+
+    s.updateEvent(ev.manageToken, { startsAt: LATER });
+
+    expect(rescheduled.map((n) => n.email)).toEqual(["p1@example.com", "p2@example.com"]);
+    expect(rescheduled[0]).toMatchObject({ previousStartsAt: STARTS, eventStartsAt: LATER, eventTitle: "Meetup" });
+  });
+
+  it("stays quiet when only the title or capacity changes, or the time is set to the same value", () => {
+    const { s, rescheduled } = withNotices();
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 2 });
+    s.signUp(ev.id, person(1));
+
+    s.updateEvent(ev.manageToken, { title: "Renamed" });
+    s.updateEvent(ev.manageToken, { capacity: 3 });
+    s.updateEvent(ev.manageToken, { startsAt: "2027-02-01T18:00:00Z" }); // same instant, other spelling
+
+    expect(rescheduled).toEqual([]);
+  });
+
+  it("sends a promoted person only the promotion mail when time and capacity change together", () => {
+    const { s, rescheduled, promoted } = withNotices();
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    s.signUp(ev.id, person(1));
+    s.signUp(ev.id, person(2)); // will be promoted
+    s.signUp(ev.id, person(3)); // stays waiting
+
+    s.updateEvent(ev.manageToken, { capacity: 2, startsAt: LATER });
+
+    expect(promoted.map((p) => p.email)).toEqual(["p2@example.com"]);
+    expect(promoted[0].eventStartsAt).toBe(LATER);
+    expect(rescheduled.map((n) => n.email)).toEqual(["p1@example.com", "p3@example.com"]);
+  });
+
+  it("tells everyone before the event is deleted, and nobody when it was empty", () => {
+    const { s, deleted } = withNotices();
+    const full = s.createEvent({ title: "Full", startsAt: STARTS, capacity: 1 });
+    s.signUp(full.id, person(1));
+    s.signUp(full.id, person(2));
+    const empty = s.createEvent({ title: "Empty", startsAt: STARTS, capacity: 1 });
+
+    s.deleteEvent(full.manageToken);
+    s.deleteEvent(empty.manageToken);
+
+    expect(deleted.map((n) => [n.email, n.eventTitle])).toEqual([
+      ["p1@example.com", "Full"],
+      ["p2@example.com", "Full"],
+    ]);
+  });
+
+  it("keeps the event and its sign-ups when a notice cannot be queued", () => {
+    const s = createSeatsService(db, () => NOW, {
+      onEventDeleted: () => {
+        throw new Error("outbox write failed");
+      },
+    });
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    s.signUp(ev.id, person(1));
+
+    expect(() => s.deleteEvent(ev.manageToken)).toThrow("outbox write failed");
+
+    expect(s.getEvent(ev.id).attendees).toHaveLength(1);
   });
 });
 

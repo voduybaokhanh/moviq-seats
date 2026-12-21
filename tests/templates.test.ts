@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { promotedMail, resendLinkMail } from "../lib/mail/templates";
+import { eventDeletedMail, promotedMail, rescheduledMail, resendLinkMail } from "../lib/mail/templates";
 
 it("promotion mail goes to the promoted person and links to their private spot page", () => {
   const mail = promotedMail(
@@ -37,4 +37,37 @@ it("resend mail goes to the requester, states their status and links to their sp
   expect(mail.to).toBe("linh@example.com");
   expect(mail.text).toContain("on the waitlist");
   expect(mail.text).toContain("https://seats.example.com/r/tok9");
+});
+
+it("reschedule mail shows old and new time in UTC and links to the attendee's own spot", () => {
+  const mail = rescheduledMail(
+    {
+      name: "Linh",
+      email: "linh@example.com",
+      cancelToken: "tokR",
+      eventId: "e1",
+      eventTitle: "Design review",
+      previousStartsAt: "2027-02-01T18:00:00.000Z",
+      eventStartsAt: "2027-02-02T09:30:00.000Z",
+    },
+    "https://seats.example.com",
+  );
+
+  expect(mail.subject).toBe("New time: Design review");
+  expect(mail.text).toContain("6:00 PM UTC");
+  expect(mail.text).toContain("9:30 AM UTC");
+  expect(mail.text).toContain("https://seats.example.com/r/tokR");
+});
+
+it("deleted-event mail names the event and carries no link", () => {
+  const mail = eventDeletedMail({
+    name: "Linh",
+    email: "linh@example.com",
+    eventTitle: "Design review",
+    eventStartsAt: "2027-02-01T18:00:00.000Z",
+  });
+
+  expect(mail.to).toBe("linh@example.com");
+  expect(mail.subject).toBe("Cancelled: Design review");
+  expect(mail.text).not.toContain("http");
 });

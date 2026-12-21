@@ -89,10 +89,23 @@ export interface PromotedAttendee {
 // Someone asked for their private link again; only sent to the email that registered.
 export type LinkRequest = PromotedAttendee & { status: RegistrationStatus };
 
+// Everyone signed up (confirmed or waiting) hears about a new start time.
+export type RescheduledNotice = PromotedAttendee & { previousStartsAt: string };
+
+// The event is gone, so there is no private link to give: only who and what.
+export interface DeletedNotice {
+  name: string;
+  email: string;
+  eventTitle: string;
+  eventStartsAt: string;
+}
+
 // Side effects the service triggers while a change is being made, inside its transaction.
 // Hooks must only write to the same database (the mail outbox does): if one throws, the
 // whole change is rolled back, so a change never exists without the mail it promised.
 export interface SeatsHooks {
   onPromoted?: (promoted: PromotedAttendee) => void;
   onLinkRequested?: (request: LinkRequest) => void;
+  onRescheduled?: (notice: RescheduledNotice) => void;
+  onEventDeleted?: (notice: DeletedNotice) => void;
 }

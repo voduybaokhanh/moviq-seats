@@ -150,6 +150,14 @@ export function createSeatsService(
     for (const p of promoted) hooks.onPromoted?.(p);
   }
 
+  function registrationsOf(eventId: string) {
+    return db
+      .prepare(
+        "SELECT name, email, cancel_token FROM registrations WHERE event_id = ? ORDER BY id",
+      )
+      .all(eventId) as { name: string; email: string; cancel_token: string }[];
+  }
+
   function findEventByManageToken(token: string): EventRow {
     const row = db
       .prepare(`${EVENT_WITH_COUNTS} WHERE e.manage_token = ? GROUP BY e.id`)
@@ -213,6 +221,15 @@ export function createSeatsService(
       return db
         .transaction((): DeleteEventResult => {
           const event = findEventByManageToken(manageToken);
+          // Read before deleting: the cascade removes these rows.
+          for (const r of registrationsOf(event.id)) {
+            hooks.onEventDeleted?.({
+              name: r.name,
+              email: r.email,
+              eventTitle: event.title,
+              eventStartsAt: event.starts_at,
+            });
+          }
           db.prepare("DELETE FROM events WHERE id = ?").run(event.id);
           return { removedRegistrations: event.confirmed_count + event.waitlist_count };
         })
@@ -244,8 +261,27 @@ export function createSeatsService(
             capacity,
             event.id,
           );
+          const title = data.title ?? event.title;
+          const startsAt =
+            data.startsAt === undefined ? event.starts_at : new Date(data.startsAt).toISOString();
           const promoted = promoteFromWaitlist(event.id, capacity - event.confirmed_count);
           notifyPromoted(promoted);
+          if (startsAt !== event.starts_at) {
+            // People promoted just now already got a mail that shows the new time.
+            const alreadyTold = new Set(promoted.map((p) => p.email));
+            for (const r of registrationsOf(event.id)) {
+              if (alreadyTold.has(r.email)) continue;
+              hooks.onRescheduled?.({
+                name: r.name,
+                email: r.email,
+                cancelToken: r.cancel_token,
+                eventId: event.id,
+                eventTitle: title,
+                eventStartsAt: startsAt,
+                previousStartsAt: event.starts_at,
+              });
+            }
+          }
           return { eventId: event.id, promoted };
         })
         .immediate();

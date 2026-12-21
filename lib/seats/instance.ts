@@ -4,7 +4,12 @@ import { AppError } from "../errors";
 import { clientIp, createRateLimiter, type Rule } from "../rate-limit";
 import { appUrl, getMailer, type Mail } from "../mail/mailer";
 import { drainSoon, enqueueMail } from "../mail/outbox";
-import { promotedMail, resendLinkMail } from "../mail/templates";
+import {
+  eventDeletedMail,
+  promotedMail,
+  rescheduledMail,
+  resendLinkMail,
+} from "../mail/templates";
 import { createSeatsService } from "./service";
 
 // Single entry point for route handlers and server components.
@@ -19,6 +24,8 @@ export function seats() {
   return createSeatsService(db, () => new Date(), {
     onPromoted: (p) => queue(promotedMail(p, appUrl())),
     onLinkRequested: (r) => queue(resendLinkMail(r, appUrl())),
+    onRescheduled: (n) => queue(rescheduledMail(n, appUrl())),
+    onEventDeleted: (n) => queue(eventDeletedMail(n)),
   });
 }
 
