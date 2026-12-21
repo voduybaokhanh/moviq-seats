@@ -10,7 +10,7 @@ Needs Node 20.9+ (developed on Node 24).
 npm install
 npm run seed   # optional: 3 demo events (safe to re-run, skips if events exist)
 npm run dev    # http://localhost:3000
-npm test       # 18 tests
+npm test       # 19 tests
 ```
 
 The SQLite file is created at `data/seats.db` on first start. Override with `SEATS_DB_PATH`.
@@ -57,7 +57,8 @@ API (all responses are `{ data }` or `{ error: { code, message } }`):
 - Sign-ups close when the event starts. Cancelling stays possible.
 - Someone who cancels and signs up again goes to the back of the waitlist.
 - No emails are sent: a promoted person sees it on their `/r/<token>` page (reload).
-- Times are stored in UTC and shown in the viewer's time zone. Capacity is 1 to 10,000.
+- Times are stored in UTC and shown in the viewer's time zone (the server-rendered HTML says "UTC" until the browser takes over). Capacity is 1 to 10,000.
+- The event list shows upcoming events first (soonest on top), then past events.
 
 ## Key decisions and trade-offs
 
