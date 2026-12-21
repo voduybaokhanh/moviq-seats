@@ -7,7 +7,9 @@ import { orNotFound, seats } from "@/lib/seats/instance";
 export const dynamic = "force-dynamic";
 
 // Private organizer page, reached only through the secret manage token.
-export default async function ManageEventPage({ params }: PageProps<"/manage/[token]">) {
+export default async function ManageEventPage({
+  params,
+}: PageProps<"/manage/[token]">) {
   const { token } = await params;
   const event = orNotFound(() => seats().getManagedEvent(token));
 
@@ -20,15 +22,22 @@ export default async function ManageEventPage({ params }: PageProps<"/manage/[to
 
       <div className="card stack">
         <p>
-          Share with attendees: <Link href={`/events/${event.id}`}>/events/{event.id}</Link>
+          Share with attendees:{" "}
+          <Link href={`/events/${event.id}`}>/events/{event.id}</Link>
         </p>
         <p className="muted">
-          Bookmark this page: it is the only way to edit this event. Anyone with this link can change it.
+          Bookmark this page: it is the only way to edit this event. Anyone with
+          this link can change it.
         </p>
       </div>
 
       <h2>Edit</h2>
-      <EditEventForm token={token} title={event.title} startsAt={event.startsAt} capacity={event.capacity} />
+      <EditEventForm
+        token={token}
+        title={event.title}
+        startsAt={event.startsAt}
+        capacity={event.capacity}
+      />
 
       <h2>
         Confirmed ({event.attendees.length} of {event.capacity})
@@ -40,7 +49,9 @@ export default async function ManageEventPage({ params }: PageProps<"/manage/[to
           {event.attendees.map((a) => (
             <li key={a.email}>
               {a.name} <span className="muted">{a.email}</span>
-              {!a.emailVerified && <span className="badge badge-warn"> unconfirmed</span>}
+              {!a.emailVerified && (
+                <span className="badge badge-warn"> unconfirmed</span>
+              )}
             </li>
           ))}
         </ul>
@@ -53,15 +64,21 @@ export default async function ManageEventPage({ params }: PageProps<"/manage/[to
         <ol className="list">
           {event.waitlist.map((a) => (
             <li key={a.email}>
-              {a.waitlistPosition}. {a.name} <span className="muted">{a.email}</span>
-              {!a.emailVerified && <span className="badge badge-warn"> unconfirmed</span>}
+              {a.waitlistPosition}. {a.name}{" "}
+              <span className="muted">{a.email}</span>
+              {!a.emailVerified && (
+                <span className="badge badge-warn"> unconfirmed</span>
+              )}
             </li>
           ))}
         </ol>
       )}
 
       <h2>Delete</h2>
-      <DeleteEventButton token={token} signedUp={event.attendees.length + event.waitlist.length} />
+      <DeleteEventButton
+        token={token}
+        signedUp={event.attendees.length + event.waitlist.length}
+      />
     </>
   );
 }

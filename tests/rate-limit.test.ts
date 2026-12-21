@@ -43,7 +43,12 @@ describe("rate limiter", () => {
 
   it("starts fresh in the next window", () => {
     const l = limiter();
-    for (let i = 0; i < 4; i++) try { l.hit(RULE, "ip1"); } catch { /* over the limit on purpose */ }
+    for (let i = 0; i < 4; i++)
+      try {
+        l.hit(RULE, "ip1");
+      } catch {
+        /* over the limit on purpose */
+      }
 
     clock += 60_000;
 
@@ -52,8 +57,15 @@ describe("rate limiter", () => {
 
   it("keeps counting rejected requests, so hammering does not buy extra attempts", () => {
     const l = limiter();
-    for (let i = 0; i < 10; i++) try { l.hit(RULE, "ip1"); } catch { /* expected */ }
-    const rows = db.prepare("SELECT count FROM rate_limits").all() as { count: number }[];
+    for (let i = 0; i < 10; i++)
+      try {
+        l.hit(RULE, "ip1");
+      } catch {
+        /* expected */
+      }
+    const rows = db.prepare("SELECT count FROM rate_limits").all() as {
+      count: number;
+    }[];
     expect(rows).toEqual([{ count: 10 }]);
   });
 
@@ -63,17 +75,22 @@ describe("rate limiter", () => {
     clock += 2 * 86_400_000;
     l.hit(RULE, "ip2");
 
-    const keys = (db.prepare("SELECT key FROM rate_limits").all() as { key: string }[]).map((r) => r.key);
+    const keys = (
+      db.prepare("SELECT key FROM rate_limits").all() as { key: string }[]
+    ).map((r) => r.key);
     expect(keys).toEqual(["t:ip2"]);
   });
 });
 
 describe("clientIp", () => {
-  const req = (xff?: string) => new Request("http://t", { headers: xff ? { "x-forwarded-for": xff } : {} });
+  const req = (xff?: string) =>
+    new Request("http://t", { headers: xff ? { "x-forwarded-for": xff } : {} });
 
   it("ignores the header unless a trusted proxy is configured, so a forged header changes nothing", () => {
     expect(clientIp(req("9.9.9.9"), {})).toBe("unknown");
-    expect(clientIp(req("9.9.9.9"), { TRUSTED_PROXY_HOPS: "0" })).toBe("unknown");
+    expect(clientIp(req("9.9.9.9"), { TRUSTED_PROXY_HOPS: "0" })).toBe(
+      "unknown",
+    );
   });
 
   it("takes the entry the nth trusted proxy appended, counting from the right", () => {
@@ -84,8 +101,14 @@ describe("clientIp", () => {
 
   it("falls back to the shared bucket on a missing header, too few hops or a bad setting", () => {
     expect(clientIp(req(), { TRUSTED_PROXY_HOPS: "1" })).toBe("unknown");
-    expect(clientIp(req("1.2.3.4"), { TRUSTED_PROXY_HOPS: "2" })).toBe("unknown");
-    expect(clientIp(req("1.2.3.4"), { TRUSTED_PROXY_HOPS: "abc" })).toBe("unknown");
-    expect(clientIp(req("1.2.3.4"), { TRUSTED_PROXY_HOPS: "-1" })).toBe("unknown");
+    expect(clientIp(req("1.2.3.4"), { TRUSTED_PROXY_HOPS: "2" })).toBe(
+      "unknown",
+    );
+    expect(clientIp(req("1.2.3.4"), { TRUSTED_PROXY_HOPS: "abc" })).toBe(
+      "unknown",
+    );
+    expect(clientIp(req("1.2.3.4"), { TRUSTED_PROXY_HOPS: "-1" })).toBe(
+      "unknown",
+    );
   });
 });

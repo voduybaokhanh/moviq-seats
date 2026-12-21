@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { confirmEmailMail, eventDeletedMail, organizerLinkMail, promotedMail, rescheduledMail, resendLinkMail } from "../lib/mail/templates";
+import {
+  confirmEmailMail,
+  eventDeletedMail,
+  organizerLinkMail,
+  promotedMail,
+  rescheduledMail,
+  resendLinkMail,
+} from "../lib/mail/templates";
 
 it("promotion mail goes to the promoted person and links to their private spot page", () => {
   const mail = promotedMail(
@@ -74,7 +81,13 @@ it("deleted-event mail names the event and carries no link", () => {
 
 it("organizer mail carries both the public and the private manage link with a warning", () => {
   const mail = organizerLinkMail(
-    { email: "boss@example.com", eventId: "e1", eventTitle: "Design review", eventStartsAt: "2027-02-01T18:00:00.000Z", manageToken: "mgr1" },
+    {
+      email: "boss@example.com",
+      eventId: "e1",
+      eventTitle: "Design review",
+      eventStartsAt: "2027-02-01T18:00:00.000Z",
+      manageToken: "mgr1",
+    },
     "https://seats.example.com",
   );
 

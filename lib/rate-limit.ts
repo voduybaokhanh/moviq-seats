@@ -12,12 +12,28 @@ export const RULES = {
   createEvent: { name: "create-event", limit: 10, windowSeconds: 3600 },
   resendLink: { name: "resend-link", limit: 3, windowSeconds: 600 },
   // Stops one inbox being flooded from many IPs.
-  resendLinkPerEmail: { name: "resend-link-email", limit: 3, windowSeconds: 3600 },
+  resendLinkPerEmail: {
+    name: "resend-link-email",
+    limit: 3,
+    windowSeconds: 3600,
+  },
   // Stops one inbox being flooded with confirmation mails by sign-ups from many IPs.
   signUpPerEmail: { name: "sign-up-email", limit: 5, windowSeconds: 3600 },
-  createEventPerEmail: { name: "create-event-email", limit: 3, windowSeconds: 3600 },
-  resendManageLink: { name: "resend-manage-link", limit: 3, windowSeconds: 600 },
-  resendManageLinkPerEmail: { name: "resend-manage-link-email", limit: 3, windowSeconds: 3600 },
+  createEventPerEmail: {
+    name: "create-event-email",
+    limit: 3,
+    windowSeconds: 3600,
+  },
+  resendManageLink: {
+    name: "resend-manage-link",
+    limit: 3,
+    windowSeconds: 600,
+  },
+  resendManageLinkPerEmail: {
+    name: "resend-manage-link-email",
+    limit: 3,
+    windowSeconds: 3600,
+  },
 } satisfies Record<string, Rule>;
 
 // X-Forwarded-For is client-controlled until a proxy we operate appends to it. Each trusted
@@ -25,7 +41,10 @@ export const RULES = {
 // is the nth entry from the right; anything to its left may be forged and is ignored.
 // With the default (0) the header is not trusted at all and every client shares one bucket:
 // strict, but a forged header can never dodge a limit.
-export function clientIp(request: Request, env: Record<string, string | undefined> = process.env): string {
+export function clientIp(
+  request: Request,
+  env: Record<string, string | undefined> = process.env,
+): string {
   const hops = Number.parseInt(env.TRUSTED_PROXY_HOPS ?? "0", 10);
   if (!Number.isInteger(hops) || hops < 1) return "unknown";
   const chain = (request.headers.get("x-forwarded-for") ?? "")
@@ -55,8 +74,12 @@ export function createRateLimiter(db: Db, now: () => Date = () => new Date()) {
             .get(key, windowStart) as { count: number };
           if (row.count === 1) {
             // New window: drop this key's old windows, and anything a day stale for everyone.
-            db.prepare("DELETE FROM rate_limits WHERE key = ? AND window_start < ?").run(key, windowStart);
-            db.prepare("DELETE FROM rate_limits WHERE window_start < ?").run(nowSec - 86_400);
+            db.prepare(
+              "DELETE FROM rate_limits WHERE key = ? AND window_start < ?",
+            ).run(key, windowStart);
+            db.prepare("DELETE FROM rate_limits WHERE window_start < ?").run(
+              nowSec - 86_400,
+            );
           }
           return row.count;
         })

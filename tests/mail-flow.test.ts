@@ -8,7 +8,9 @@ import { seats } from "../lib/seats/instance";
 
 const STARTS = new Date(Date.now() + 86_400_000).toISOString();
 const queued = () =>
-  getDb().prepare("SELECT to_email AS to_, subject, body FROM outbox ORDER BY id").all() as {
+  getDb()
+    .prepare("SELECT to_email AS to_, subject, body FROM outbox ORDER BY id")
+    .all() as {
     to_: string;
     subject: string;
     body: string;
@@ -53,12 +55,22 @@ it("creating an event with an organizer email queues the manage link; asking aga
   const svc = seats();
   getDb().prepare("DELETE FROM outbox").run();
 
-  const ev = svc.createEvent({ title: "Flow3", startsAt: STARTS, capacity: 1, organizerEmail: "boss@example.com" });
+  const ev = svc.createEvent({
+    title: "Flow3",
+    startsAt: STARTS,
+    capacity: 1,
+    organizerEmail: "boss@example.com",
+  });
   svc.requestManageLink(ev.id, { email: "boss@example.com" });
 
   const mail = queued();
-  expect(mail.map((m) => m.to_)).toEqual(["boss@example.com", "boss@example.com"]);
-  expect(mail.every((m) => m.body.includes(`/manage/${ev.manageToken}`))).toBe(true);
+  expect(mail.map((m) => m.to_)).toEqual([
+    "boss@example.com",
+    "boss@example.com",
+  ]);
+  expect(mail.every((m) => m.body.includes(`/manage/${ev.manageToken}`))).toBe(
+    true,
+  );
 });
 
 it("a sign-up queues one confirmation mail with the private link; a spot freed for an unconfirmed address queues nothing", () => {

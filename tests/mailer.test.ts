@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { consoleMailer, createMailerFromEnv, transportMailer } from "../lib/mail/mailer";
+import {
+  consoleMailer,
+  createMailerFromEnv,
+  transportMailer,
+} from "../lib/mail/mailer";
 
 const mail = { to: "a@example.com", subject: "Hi", text: "Body line" };
 
@@ -12,12 +16,19 @@ it("console mailer prints recipient, subject and body instead of sending", async
 
 it("transport mailer hands recipient, sender, subject and body to the transport", async () => {
   const sent: unknown[] = [];
-  const transport = { sendMail: async (m: unknown) => void sent.push(m) } as unknown as Parameters<typeof transportMailer>[0];
+  const transport = {
+    sendMail: async (m: unknown) => void sent.push(m),
+  } as unknown as Parameters<typeof transportMailer>[0];
 
   await transportMailer(transport, "Seats <no-reply@example.com>").send(mail);
 
   expect(sent).toEqual([
-    { from: "Seats <no-reply@example.com>", to: "a@example.com", subject: "Hi", text: "Body line" },
+    {
+      from: "Seats <no-reply@example.com>",
+      to: "a@example.com",
+      subject: "Hi",
+      text: "Body line",
+    },
   ]);
 });
 

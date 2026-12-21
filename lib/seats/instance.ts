@@ -49,6 +49,10 @@ export function orNotFound<T>(load: () => T): T {
 }
 
 // Counts one request from this client against `rule`; throws RATE_LIMITED when over the limit.
-export function limitRequest(request: Request, rule: Rule, subject?: string): void {
+export function limitRequest(
+  request: Request,
+  rule: Rule,
+  subject?: string,
+): void {
   createRateLimiter(getDb()).hit(rule, subject ?? clientIp(request));
 }

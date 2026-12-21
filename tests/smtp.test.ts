@@ -29,13 +29,22 @@ function startServer(port = 0): Promise<{ port: number; received: string[] }> {
   servers.push(server);
   return new Promise((resolve, reject) => {
     server.on("error", reject);
-    server.listen(port, "127.0.0.1", () => resolve({ port: (server.server.address() as AddressInfo).port, received }));
+    server.listen(port, "127.0.0.1", () =>
+      resolve({
+        port: (server.server.address() as AddressInfo).port,
+        received,
+      }),
+    );
   });
 }
 
-const stop = (server: SMTPServer) => new Promise<void>((resolve) => server.close(() => resolve()));
+const stop = (server: SMTPServer) =>
+  new Promise<void>((resolve) => server.close(() => resolve()));
 const mailerFor = (port: number) =>
-  createMailerFromEnv({ SMTP_URL: `smtp://127.0.0.1:${port}/?ignoreTLS=true`, MAIL_FROM: "Seats <seats@example.test>" });
+  createMailerFromEnv({
+    SMTP_URL: `smtp://127.0.0.1:${port}/?ignoreTLS=true`,
+    MAIL_FROM: "Seats <seats@example.test>",
+  });
 
 beforeEach(() => {
   db = openDb(":memory:");
@@ -47,7 +56,15 @@ afterEach(async () => {
 
 it("delivers a queued mail over real SMTP with sender, recipient, subject, body and a stable Message-ID", async () => {
   const { port, received } = await startServer();
-  enqueueMail(db, { to: "guest@example.com", subject: "Hello there", text: "Plain body line" }, now());
+  enqueueMail(
+    db,
+    {
+      to: "guest@example.com",
+      subject: "Hello there",
+      text: "Plain body line",
+    },
+    now(),
+  );
 
   const result = await drainOutbox(db, mailerFor(port), now);
 
@@ -64,14 +81,26 @@ it("keeps the mail while the SMTP server is down and delivers it once, with the 
   // Reserve a port, then stop the server so the first attempt hits a closed port.
   const first = await startServer();
   await stop(servers.pop()!);
-  enqueueMail(db, { to: "guest@example.com", subject: "Retry me", text: "Body" }, now());
+  enqueueMail(
+    db,
+    { to: "guest@example.com", subject: "Retry me", text: "Body" },
+    now(),
+  );
   const mailer = mailerFor(first.port);
 
-  expect(await drainOutbox(db, mailer, now)).toEqual({ sent: 0, retrying: 1, failed: 0 });
+  expect(await drainOutbox(db, mailer, now)).toEqual({
+    sent: 0,
+    retrying: 1,
+    failed: 0,
+  });
 
   const second = await startServer(first.port);
   clock += 61_000;
-  expect(await drainOutbox(db, mailer, now)).toEqual({ sent: 1, retrying: 0, failed: 0 });
+  expect(await drainOutbox(db, mailer, now)).toEqual({
+    sent: 1,
+    retrying: 0,
+    failed: 0,
+  });
 
   expect(second.received).toHaveLength(1);
   expect(second.received[0]).toMatch(/^Message-ID: <outbox-1@seats\.local>/m);

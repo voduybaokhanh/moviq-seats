@@ -15,12 +15,12 @@ npm test       # 114 tests
 
 Configuration, all optional:
 
-| Variable             | Default                      | Purpose                                                                                                     |
-| -------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `SEATS_DB_PATH`      | `data/seats.db`              | SQLite file, created on first start                                                                         |
-| `APP_URL`            | `http://localhost:3000`      | Base URL put in email links                                                                                 |
-| `SMTP_URL`           | unset                        | e.g. `smtps://user:pass@smtp.example.com`. Unset: emails are printed to the server console instead of sent  |
-| `MAIL_FROM`          | `Seats <no-reply@localhost>` | Sender of real emails                                                                                       |
+| Variable             | Default                      | Purpose                                                                                                                           |
+| -------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `SEATS_DB_PATH`      | `data/seats.db`              | SQLite file, created on first start                                                                                               |
+| `APP_URL`            | `http://localhost:3000`      | Base URL put in email links                                                                                                       |
+| `SMTP_URL`           | unset                        | e.g. `smtps://user:pass@smtp.example.com`. Unset: emails are printed to the server console instead of sent                        |
+| `MAIL_FROM`          | `Seats <no-reply@localhost>` | Sender of real emails                                                                                                             |
 | `TRUSTED_PROXY_HOPS` | `0`                          | How many reverse proxies sit in front of the app. `0`: `X-Forwarded-For` is ignored and every client shares one rate-limit bucket |
 
 ## How it works
@@ -98,16 +98,16 @@ Layers: route handlers (`app/api`) validate and delegate to `lib/seats/service.t
 
 API (all responses are `{ data }` or `{ error: { code, message } }`):
 
-| Method               | Path                                     | Purpose                                                                                      |
-| -------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
-| GET / POST           | `/api/events`                            | list (`?page=&pageSize=`, default 10, max 50) / create (optional `organizerEmail`; returns `manageToken` once) |
-| GET                  | `/api/events/:id`                        | event, attendees, waitlist (names only)                                                      |
-| POST                 | `/api/events/:id/registrations`          | sign up, returns `cancelToken`                                                               |
-| POST                 | `/api/events/:id/resend-link`            | email a registered person their link; always 202, whatever the email                         |
-| POST                 | `/api/events/:id/resend-manage-link`     | email the organizer the manage link; always 202, whatever the email                          |
-| GET / DELETE         | `/api/registrations/:token`              | my status / cancel                                                                           |
-| POST                 | `/api/registrations/:token/verify`       | confirm the email address (POST only: opening a link must not confirm anything)              |
-| GET / PATCH / DELETE | `/api/manage/:token`                     | organizer: view with emails / edit title, time, capacity / delete event                      |
+| Method               | Path                                 | Purpose                                                                                                        |
+| -------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| GET / POST           | `/api/events`                        | list (`?page=&pageSize=`, default 10, max 50) / create (optional `organizerEmail`; returns `manageToken` once) |
+| GET                  | `/api/events/:id`                    | event, attendees, waitlist (names only)                                                                        |
+| POST                 | `/api/events/:id/registrations`      | sign up, returns `cancelToken`                                                                                 |
+| POST                 | `/api/events/:id/resend-link`        | email a registered person their link; always 202, whatever the email                                           |
+| POST                 | `/api/events/:id/resend-manage-link` | email the organizer the manage link; always 202, whatever the email                                            |
+| GET / DELETE         | `/api/registrations/:token`          | my status / cancel                                                                                             |
+| POST                 | `/api/registrations/:token/verify`   | confirm the email address (POST only: opening a link must not confirm anything)                                |
+| GET / PATCH / DELETE | `/api/manage/:token`                 | organizer: view with emails / edit title, time, capacity / delete event                                        |
 
 Errors: `400 VALIDATION`, `404 *_NOT_FOUND`, `409 ALREADY_REGISTERED | EVENT_STARTED`, `429 RATE_LIMITED` (with `Retry-After`), `503 BUSY`, `500 INTERNAL`.
 

@@ -25,7 +25,11 @@ afterEach(() => {
 const startsAt = () => new Date(Date.now() + 86_400_000).toISOString();
 
 it("server-rendered reads are not blocked while another connection holds the write lock", () => {
-  const event = createSeatsService(writerDb).createEvent({ title: "Reads", startsAt: startsAt(), capacity: 2 });
+  const event = createSeatsService(writerDb).createEvent({
+    title: "Reads",
+    startsAt: startsAt(),
+    capacity: 2,
+  });
   readerDb.pragma("busy_timeout = 0"); // fail at once instead of waiting
   writerDb.exec("BEGIN IMMEDIATE");
 
@@ -38,7 +42,11 @@ it("server-rendered reads are not blocked while another connection holds the wri
 
 it("getEvent returns counts and lists from one snapshot even if a sign-up lands between its queries", () => {
   const writer = createSeatsService(writerDb);
-  const event = writer.createEvent({ title: "Snapshot", startsAt: startsAt(), capacity: 5 });
+  const event = writer.createEvent({
+    title: "Snapshot",
+    startsAt: startsAt(),
+    capacity: 5,
+  });
   writer.signUp(event.id, { name: "First", email: "first@example.com" });
 
   // Right before getEvent reads the attendee list, another connection signs someone up.
@@ -46,9 +54,13 @@ it("getEvent returns counts and lists from one snapshot even if a sign-up lands 
   const racing = new Proxy(readerDb, {
     get(target, prop) {
       const value = Reflect.get(target, prop, target);
-      if (prop !== "prepare") return typeof value === "function" ? value.bind(target) : value;
+      if (prop !== "prepare")
+        return typeof value === "function" ? value.bind(target) : value;
       return (sql: string) => {
-        if (!injected && sql.includes("SELECT id, name, status FROM registrations")) {
+        if (
+          !injected &&
+          sql.includes("SELECT id, name, status FROM registrations")
+        ) {
           injected = true;
           writer.signUp(event.id, { name: "Late", email: "late@example.com" });
         }
@@ -64,5 +76,7 @@ it("getEvent returns counts and lists from one snapshot even if a sign-up lands 
   expect(detail.attendees).toHaveLength(detail.confirmedCount);
   expect(detail.waitlist).toHaveLength(detail.waitlistCount);
   // The new sign-up is visible to the next read.
-  expect(createSeatsService(readerDb).getEvent(event.id).attendees).toHaveLength(2);
+  expect(
+    createSeatsService(readerDb).getEvent(event.id).attendees,
+  ).toHaveLength(2);
 });

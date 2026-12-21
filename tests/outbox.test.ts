@@ -6,7 +6,11 @@ import { drainOutbox, enqueueMail, MAX_ATTEMPTS } from "../lib/mail/outbox";
 let db: Db;
 let clock: number;
 const now = () => new Date(clock);
-const mail = (n: number): Mail => ({ to: `u${n}@example.com`, subject: `S${n}`, text: `Body ${n}` });
+const mail = (n: number): Mail => ({
+  to: `u${n}@example.com`,
+  subject: `S${n}`,
+  text: `Body ${n}`,
+});
 
 function recorder(failWith?: () => unknown) {
   const sent: Mail[] = [];
@@ -20,7 +24,10 @@ function recorder(failWith?: () => unknown) {
   return { sent, mailer };
 }
 
-const row = () => db.prepare("SELECT status, attempts, last_error AS lastError FROM outbox").get();
+const row = () =>
+  db
+    .prepare("SELECT status, attempts, last_error AS lastError FROM outbox")
+    .get();
 
 beforeEach(() => {
   db = openDb(":memory:");
@@ -48,26 +55,51 @@ describe("outbox", () => {
         throw new Error("change failed");
       })(),
     ).toThrow("change failed");
-    expect(db.prepare("SELECT COUNT(*) AS n FROM outbox").get()).toEqual({ n: 0 });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM outbox").get()).toEqual({
+      n: 0,
+    });
   });
 
   it("retries a failed mail after 1, 5, 30 and 120 minutes, then gives up", async () => {
-    const { mailer } = recorder(() => ({ code: "ECONNECTION", message: "to user@secret.example" }));
+    const { mailer } = recorder(() => ({
+      code: "ECONNECTION",
+      message: "to user@secret.example",
+    }));
     enqueueMail(db, mail(1), now());
     const waits = [60, 300, 1800, 7200];
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS - 1; attempt++) {
-      expect(await drainOutbox(db, mailer, now)).toEqual({ sent: 0, retrying: 1, failed: 0 });
+      expect(await drainOutbox(db, mailer, now)).toEqual({
+        sent: 0,
+        retrying: 1,
+        failed: 0,
+      });
       // Not due yet: nothing is tried one second early.
       clock += (waits[attempt] - 1) * 1000;
-      expect(await drainOutbox(db, mailer, now)).toEqual({ sent: 0, retrying: 0, failed: 0 });
+      expect(await drainOutbox(db, mailer, now)).toEqual({
+        sent: 0,
+        retrying: 0,
+        failed: 0,
+      });
       clock += 1000;
     }
-    expect(await drainOutbox(db, mailer, now)).toEqual({ sent: 0, retrying: 0, failed: 1 });
+    expect(await drainOutbox(db, mailer, now)).toEqual({
+      sent: 0,
+      retrying: 0,
+      failed: 1,
+    });
 
-    expect(row()).toEqual({ status: "failed", attempts: MAX_ATTEMPTS, lastError: "ECONNECTION" });
-    clock += 365 * 86_400_000 / 100;
-    expect(await drainOutbox(db, mailer, now)).toEqual({ sent: 0, retrying: 0, failed: 0 });
+    expect(row()).toEqual({
+      status: "failed",
+      attempts: MAX_ATTEMPTS,
+      lastError: "ECONNECTION",
+    });
+    clock += (365 * 86_400_000) / 100;
+    expect(await drainOutbox(db, mailer, now)).toEqual({
+      sent: 0,
+      retrying: 0,
+      failed: 0,
+    });
   });
 
   it("sends every retry of a mail with the same Message-ID, and different mails with different ones", async () => {
@@ -87,20 +119,30 @@ describe("outbox", () => {
     clock += 61_000;
     await drainOutbox(db, mailer, now); // mail 1 retried
 
-    expect(ids).toEqual(["<outbox-1@seats.local>", "<outbox-2@seats.local>", "<outbox-1@seats.local>"]);
+    expect(ids).toEqual([
+      "<outbox-1@seats.local>",
+      "<outbox-2@seats.local>",
+      "<outbox-1@seats.local>",
+    ]);
   });
 
   it("keeps only an error code, never the mail server's message", async () => {
-    const { mailer } = recorder(() => new Error("550 rejected: victim@example.com"));
+    const { mailer } = recorder(
+      () => new Error("550 rejected: victim@example.com"),
+    );
     enqueueMail(db, mail(1), now());
     await drainOutbox(db, mailer, now);
-    expect(JSON.stringify(db.prepare("SELECT * FROM outbox").all())).not.toContain("victim@example.com");
+    expect(
+      JSON.stringify(db.prepare("SELECT * FROM outbox").all()),
+    ).not.toContain("victim@example.com");
     expect(row()).toMatchObject({ lastError: "SEND_FAILED" });
   });
 
   it("delivers a mail that failed earlier once the server recovers", async () => {
     let down = true;
-    const { sent, mailer } = recorder(() => (down ? new Error("down") : undefined));
+    const { sent, mailer } = recorder(() =>
+      down ? new Error("down") : undefined,
+    );
     enqueueMail(db, mail(1), now());
     await drainOutbox(db, mailer, now);
 
@@ -134,7 +176,9 @@ describe("outbox", () => {
     const { sent, mailer } = recorder();
     enqueueMail(db, mail(1), now());
     // Simulate a crash after claiming: lease taken, nothing sent or recorded.
-    db.prepare("UPDATE outbox SET next_attempt_at = ?").run(new Date(clock + 300_000).toISOString());
+    db.prepare("UPDATE outbox SET next_attempt_at = ?").run(
+      new Date(clock + 300_000).toISOString(),
+    );
 
     expect((await drainOutbox(db, mailer, now)).sent).toBe(0);
     clock += 301_000;
@@ -148,10 +192,14 @@ describe("outbox", () => {
     await drainOutbox(db, mailer, now);
     clock += 6 * 86_400_000;
     await drainOutbox(db, mailer, now);
-    expect(db.prepare("SELECT COUNT(*) AS n FROM outbox").get()).toEqual({ n: 1 });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM outbox").get()).toEqual({
+      n: 1,
+    });
 
     clock += 2 * 86_400_000;
     await drainOutbox(db, mailer, now);
-    expect(db.prepare("SELECT COUNT(*) AS n FROM outbox").get()).toEqual({ n: 0 });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM outbox").get()).toEqual({
+      n: 0,
+    });
   });
 });

@@ -63,7 +63,8 @@ export function CreateEventForm() {
           aria-describedby="organizerEmailHelp"
         />
         <small id="organizerEmailHelp" className="muted">
-          We email you the manage link, and can send it again if you lose it. Without it, a lost link cannot be recovered.
+          We email you the manage link, and can send it again if you lose it.
+          Without it, a lost link cannot be recovered.
         </small>
       </div>
       {error && (

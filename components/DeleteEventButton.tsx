@@ -6,7 +6,13 @@ import { api } from "@/lib/api-client";
 import type { DeleteEventResult } from "@/lib/seats/types";
 import { useSubmit } from "./useSubmit";
 
-export function DeleteEventButton({ token, signedUp }: { token: string; signedUp: number }) {
+export function DeleteEventButton({
+  token,
+  signedUp,
+}: {
+  token: string;
+  signedUp: number;
+}) {
   const router = useRouter();
   const { pending, error, run } = useSubmit();
   // Deleting cannot be undone and drops everyone's spot, so it takes a second, explicit click.
@@ -39,14 +45,20 @@ export function DeleteEventButton({ token, signedUp }: { token: string; signedUp
           disabled={pending}
           onClick={() =>
             run(async () => {
-              await api<DeleteEventResult>(`/api/manage/${token}`, { method: "DELETE" });
+              await api<DeleteEventResult>(`/api/manage/${token}`, {
+                method: "DELETE",
+              });
               router.push("/");
             })
           }
         >
           {pending ? "Deleting…" : "Yes, delete it"}
         </button>
-        <button className="btn btn-secondary" disabled={pending} onClick={() => setConfirming(false)}>
+        <button
+          className="btn btn-secondary"
+          disabled={pending}
+          onClick={() => setConfirming(false)}
+        >
           Keep the event
         </button>
       </div>

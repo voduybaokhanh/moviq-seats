@@ -20,12 +20,17 @@ const eventFields = z.object({
 });
 
 // The organizer email is optional and only settable at creation: it receives the manage link.
-export const createEventSchema = eventFields.extend({ organizerEmail: emailSchema.optional() });
+export const createEventSchema = eventFields.extend({
+  organizerEmail: emailSchema.optional(),
+});
 
 // Any subset of title, time and capacity, but at least one.
 export const updateEventSchema = eventFields
   .partial()
-  .refine((o) => Object.values(o).some((v) => v !== undefined), "Nothing to update");
+  .refine(
+    (o) => Object.values(o).some((v) => v !== undefined),
+    "Nothing to update",
+  );
 
 export const signUpSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
@@ -36,7 +41,11 @@ export const resendLinkSchema = z.object({ email: emailSchema });
 
 // Query-string values arrive as strings, hence coerce.
 export const listEventsSchema = z.object({
-  page: z.coerce.number().int("page must be a whole number").min(1, "page starts at 1").default(1),
+  page: z.coerce
+    .number()
+    .int("page must be a whole number")
+    .min(1, "page starts at 1")
+    .default(1),
   pageSize: z.coerce
     .number()
     .int("pageSize must be a whole number")

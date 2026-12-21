@@ -14,7 +14,11 @@ export function POST(
     const body = await readJson(request);
     const email = (body as { email?: unknown } | null)?.email;
     if (typeof email === "string") {
-      limitRequest(request, RULES.signUpPerEmail, email.trim().toLowerCase().slice(0, 254));
+      limitRequest(
+        request,
+        RULES.signUpPerEmail,
+        email.trim().toLowerCase().slice(0, 254),
+      );
     }
     return ok(seats().signUp(id, body), 201);
   });

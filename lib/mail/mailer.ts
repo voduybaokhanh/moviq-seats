@@ -15,7 +15,9 @@ export interface Mailer {
 }
 
 // Dev default: nothing leaves the machine, the mail is printed instead.
-export function consoleMailer(log: (line: string) => void = console.info): Mailer {
+export function consoleMailer(
+  log: (line: string) => void = console.info,
+): Mailer {
   return {
     async send(mail) {
       log(`[mail] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);

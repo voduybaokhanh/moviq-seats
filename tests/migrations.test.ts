@@ -13,7 +13,9 @@ it("upgrading from schema v1 gives every existing event a unique manage token", 
 
   migrate(db);
 
-  const tokens = db.prepare("SELECT manage_token AS t FROM events").all() as { t: string }[];
+  const tokens = db.prepare("SELECT manage_token AS t FROM events").all() as {
+    t: string;
+  }[];
   expect(tokens).toHaveLength(2);
   expect(tokens.every((r) => r.t.length === 48)).toBe(true);
   expect(new Set(tokens.map((r) => r.t)).size).toBe(2);
@@ -36,11 +38,16 @@ it("upgrading from schema v2 keeps existing events and adds the outbox and organ
 
   migrate(db);
 
-  expect(db.prepare("SELECT title, organizer_email AS e FROM events").get()).toEqual({ title: "Old", e: null });
+  expect(
+    db.prepare("SELECT title, organizer_email AS e FROM events").get(),
+  ).toEqual({ title: "Old", e: null });
   db.prepare(
     "INSERT INTO outbox (to_email, subject, body, next_attempt_at, created_at) VALUES ('a@b.co', 's', 'b', 'n', 'c')",
   ).run();
-  expect(db.prepare("SELECT status, attempts FROM outbox").get()).toEqual({ status: "pending", attempts: 0 });
+  expect(db.prepare("SELECT status, attempts FROM outbox").get()).toEqual({
+    status: "pending",
+    attempts: 0,
+  });
 });
 
 it("upgrading from schema v3 marks existing registrations as confirmed, so nobody loses their emails", () => {
@@ -55,5 +62,7 @@ it("upgrading from schema v3 marks existing registrations as confirmed, so nobod
 
   migrate(db);
 
-  expect(db.prepare("SELECT email_verified_at AS v FROM registrations").get()).toEqual({ v: "2026-02-02T00:00:00.000Z" });
+  expect(
+    db.prepare("SELECT email_verified_at AS v FROM registrations").get(),
+  ).toEqual({ v: "2026-02-02T00:00:00.000Z" });
 });

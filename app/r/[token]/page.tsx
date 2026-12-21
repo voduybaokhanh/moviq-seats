@@ -37,13 +37,15 @@ export default async function MySpotPage({ params }: PageProps<"/r/[token]">) {
         )}
         {reg.emailVerified ? (
           <p className="muted">
-            Your email is confirmed: you will hear from us if a seat opens up or the time changes.
+            Your email is confirmed: you will hear from us if a seat opens up or
+            the time changes.
           </p>
         ) : (
           <div className="stack">
             <p role="status">
-              Your email is not confirmed yet, so we will not send you anything else about this event.
-              Confirm it to get seat-opened and time-change emails.
+              Your email is not confirmed yet, so we will not send you anything
+              else about this event. Confirm it to get seat-opened and
+              time-change emails.
             </p>
             <VerifyEmailButton token={token} />
           </div>

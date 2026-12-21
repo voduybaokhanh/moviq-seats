@@ -11,8 +11,10 @@ const BATCH_SIZE = 20;
 const KEEP_SENT_DAYS = 7;
 const KEEP_FAILED_DAYS = 30;
 
-const plusSeconds = (d: Date, s: number) => new Date(d.getTime() + s * 1000).toISOString();
-const minusDays = (d: Date, days: number) => new Date(d.getTime() - days * 86_400_000).toISOString();
+const plusSeconds = (d: Date, s: number) =>
+  new Date(d.getTime() + s * 1000).toISOString();
+const minusDays = (d: Date, days: number) =>
+  new Date(d.getTime() - days * 86_400_000).toISOString();
 
 // Call inside the transaction that causes the mail: the row is committed or rolled back
 // together with the change, so an email is never lost and never sent for a rolled-back change.
@@ -38,7 +40,9 @@ function claimDue(db: Db, now: Date): OutboxRow[] {
           "SELECT id, to_email, subject, body, attempts FROM outbox WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY id LIMIT ?",
         )
         .all(now.toISOString(), BATCH_SIZE) as OutboxRow[];
-      const lease = db.prepare("UPDATE outbox SET next_attempt_at = ? WHERE id = ?");
+      const lease = db.prepare(
+        "UPDATE outbox SET next_attempt_at = ? WHERE id = ?",
+      );
       for (const r of rows) lease.run(plusSeconds(now, LEASE_SECONDS), r.id);
       return rows;
     })
@@ -71,25 +75,23 @@ export async function drainOutbox(
         // but a stable Message-ID lets mail systems and clients drop the duplicate.
         messageId: `<outbox-${row.id}@seats.local>`,
       });
-      db.prepare("UPDATE outbox SET status = 'sent', attempts = ?, sent_at = ? WHERE id = ?").run(
-        row.attempts + 1,
-        now().toISOString(),
-        row.id,
-      );
+      db.prepare(
+        "UPDATE outbox SET status = 'sent', attempts = ?, sent_at = ? WHERE id = ?",
+      ).run(row.attempts + 1, now().toISOString(), row.id);
       result.sent++;
     } catch (e) {
       const attempts = row.attempts + 1;
       const code = (e as { code?: unknown } | null)?.code;
       const lastError = typeof code === "string" ? code : "SEND_FAILED";
       if (attempts >= MAX_ATTEMPTS) {
-        db.prepare("UPDATE outbox SET status = 'failed', attempts = ?, last_error = ? WHERE id = ?").run(
-          attempts,
-          lastError,
-          row.id,
-        );
+        db.prepare(
+          "UPDATE outbox SET status = 'failed', attempts = ?, last_error = ? WHERE id = ?",
+        ).run(attempts, lastError, row.id);
         result.failed++;
       } else {
-        db.prepare("UPDATE outbox SET attempts = ?, next_attempt_at = ?, last_error = ? WHERE id = ?").run(
+        db.prepare(
+          "UPDATE outbox SET attempts = ?, next_attempt_at = ?, last_error = ? WHERE id = ?",
+        ).run(
           attempts,
           plusSeconds(now(), BACKOFF_SECONDS[attempts - 1]),
           lastError,
@@ -101,8 +103,12 @@ export async function drainOutbox(
   }
 
   // Bodies contain secret links, so do not keep old mail around.
-  db.prepare("DELETE FROM outbox WHERE status = 'sent' AND sent_at < ?").run(minusDays(now(), KEEP_SENT_DAYS));
-  db.prepare("DELETE FROM outbox WHERE status = 'failed' AND created_at < ?").run(minusDays(now(), KEEP_FAILED_DAYS));
+  db.prepare("DELETE FROM outbox WHERE status = 'sent' AND sent_at < ?").run(
+    minusDays(now(), KEEP_SENT_DAYS),
+  );
+  db.prepare(
+    "DELETE FROM outbox WHERE status = 'failed' AND created_at < ?",
+  ).run(minusDays(now(), KEEP_FAILED_DAYS));
   return result;
 }
 
@@ -122,7 +128,9 @@ export async function drainSoon(db: Db, mailer: Mailer): Promise<void> {
       await drainOutbox(db, mailer);
     } while (again);
   } catch (e) {
-    console.error("Outbox drain failed", { code: (e as { code?: string })?.code ?? "UNKNOWN" });
+    console.error("Outbox drain failed", {
+      code: (e as { code?: string })?.code ?? "UNKNOWN",
+    });
   } finally {
     draining = false;
   }

@@ -22,7 +22,9 @@ export function VerifyEmailButton({ token }: { token: string }) {
         disabled={pending}
         onClick={() =>
           run(async () => {
-            await api<MyRegistration>(`/api/registrations/${token}/verify`, { method: "POST" });
+            await api<MyRegistration>(`/api/registrations/${token}/verify`, {
+              method: "POST",
+            });
             router.refresh();
           })
         }

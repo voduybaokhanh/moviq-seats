@@ -28,7 +28,11 @@ const person = (n: number) => ({
 });
 
 // Mail about a spot only goes to addresses whose owner pressed Confirm.
-function signUpVerified(s: SeatsService, eventId: string, p: { name: string; email: string }) {
+function signUpVerified(
+  s: SeatsService,
+  eventId: string,
+  p: { name: string; email: string },
+) {
   const reg = s.signUp(eventId, p);
   s.verifyEmail(reg.cancelToken);
   return reg;
@@ -188,21 +192,33 @@ describe("promotion hook", () => {
   it("tells the hook who was promoted, with a token that opens their confirmed spot", () => {
     const promoted: PromotedAttendee[] = [];
     const s = withHook((p) => promoted.push(p));
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     const a = signUpVerified(s, ev.id, person(1));
     signUpVerified(s, ev.id, person(2));
 
     s.cancel(a.cancelToken);
 
     expect(promoted).toHaveLength(1);
-    expect(promoted[0]).toMatchObject({ name: "Person 2", email: "p2@example.com", eventTitle: "Meetup" });
+    expect(promoted[0]).toMatchObject({
+      name: "Person 2",
+      email: "p2@example.com",
+      eventTitle: "Meetup",
+    });
     expect(s.getRegistration(promoted[0].cancelToken).status).toBe("confirmed");
   });
 
   it("does not call the hook when nobody is promoted", () => {
     const promoted: PromotedAttendee[] = [];
     const s = withHook((p) => promoted.push(p));
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     const a = signUpVerified(s, ev.id, person(1));
     const b = signUpVerified(s, ev.id, person(2));
 
@@ -216,7 +232,11 @@ describe("promotion hook", () => {
     const s = withHook(() => {
       throw new Error("outbox write failed");
     });
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     const a = signUpVerified(s, ev.id, person(1));
     const b = signUpVerified(s, ev.id, person(2));
 
@@ -235,21 +255,38 @@ describe("resend link", () => {
   it("sends the registered person their own link, matching the email case-insensitively", () => {
     const requests: LinkRequest[] = [];
     const s = withLinkHook((r) => requests.push(r));
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
-    const a = signUpVerified(s, ev.id, { name: "Ann", email: "ann@example.com" });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
+    const a = signUpVerified(s, ev.id, {
+      name: "Ann",
+      email: "ann@example.com",
+    });
 
     s.requestLink(ev.id, { email: "ANN@Example.com" });
 
     expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({ email: "ann@example.com", status: "confirmed", cancelToken: a.cancelToken });
+    expect(requests[0]).toMatchObject({
+      email: "ann@example.com",
+      status: "confirmed",
+      cancelToken: a.cancelToken,
+    });
   });
 
   it("does nothing, and does not reveal it, for an email that is not registered", () => {
     const requests: LinkRequest[] = [];
     const s = withLinkHook((r) => requests.push(r));
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
 
-    expect(() => s.requestLink(ev.id, { email: "nobody@example.com" })).not.toThrow();
+    expect(() =>
+      s.requestLink(ev.id, { email: "nobody@example.com" }),
+    ).not.toThrow();
     expect(requests).toEqual([]);
   });
 
@@ -267,8 +304,14 @@ describe("resend link", () => {
 
   it("validates the email and the event", () => {
     const ev = newEvent(1);
-    expectAppError(() => svc.requestLink(ev.id, { email: "nope" }), "VALIDATION");
-    expectAppError(() => svc.requestLink("missing", { email: "a@b.co" }), "EVENT_NOT_FOUND");
+    expectAppError(
+      () => svc.requestLink(ev.id, { email: "nope" }),
+      "VALIDATION",
+    );
+    expectAppError(
+      () => svc.requestLink("missing", { email: "a@b.co" }),
+      "EVENT_NOT_FOUND",
+    );
   });
 });
 
@@ -284,28 +327,49 @@ describe("organizer: view and edit", () => {
     expect(managed.attendees.map((x) => x.email)).toEqual(["p1@example.com"]);
     expect(managed.attendees[0].emailVerified).toBe(false); // nobody confirmed yet
     svc.verifyEmail(svc.signUp(b.id, person(9)).cancelToken);
-    expect(svc.getManagedEvent(b.manageToken).attendees[0].emailVerified).toBe(true);
-    expect(managed.waitlist.map((x) => [x.email, x.waitlistPosition])).toEqual([["p2@example.com", 1]]);
+    expect(svc.getManagedEvent(b.manageToken).attendees[0].emailVerified).toBe(
+      true,
+    );
+    expect(managed.waitlist.map((x) => [x.email, x.waitlistPosition])).toEqual([
+      ["p2@example.com", 1],
+    ]);
   });
 
   it("rejects an unknown manage token, and an attendee's cancel token is not one", () => {
     const ev = newEvent(1);
     const reg = svc.signUp(ev.id, person(1));
     expectAppError(() => svc.getManagedEvent("nope"), "EVENT_NOT_FOUND");
-    expectAppError(() => svc.getManagedEvent(reg.cancelToken), "EVENT_NOT_FOUND");
-    expectAppError(() => svc.updateEvent(reg.cancelToken, { title: "x" }), "EVENT_NOT_FOUND");
+    expectAppError(
+      () => svc.getManagedEvent(reg.cancelToken),
+      "EVENT_NOT_FOUND",
+    );
+    expectAppError(
+      () => svc.updateEvent(reg.cancelToken, { title: "x" }),
+      "EVENT_NOT_FOUND",
+    );
   });
 
   it("changes only the fields that were sent", () => {
     const ev = newEvent(3);
     const updated = svc.updateEvent(ev.manageToken, { title: "Renamed" });
-    expect(updated).toMatchObject({ title: "Renamed", capacity: 3, startsAt: STARTS, promotedCount: 0 });
+    expect(updated).toMatchObject({
+      title: "Renamed",
+      capacity: 3,
+      startsAt: STARTS,
+      promotedCount: 0,
+    });
   });
 
   it("promotes waitlisted people in order, and tells the hook, when capacity goes up", () => {
     const promoted: PromotedAttendee[] = [];
-    const s = createSeatsService(db, () => NOW, { onPromoted: (p) => promoted.push(p) });
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const s = createSeatsService(db, () => NOW, {
+      onPromoted: (p) => promoted.push(p),
+    });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     for (let i = 1; i <= 4; i++) signUpVerified(s, ev.id, person(i)); // 1 confirmed, 3 waiting
 
     const result = s.updateEvent(ev.manageToken, { capacity: 3 });
@@ -313,31 +377,55 @@ describe("organizer: view and edit", () => {
     expect(result.promotedCount).toBe(2);
     expect(promoted.map((p) => p.name)).toEqual(["Person 2", "Person 3"]);
     const detail = s.getEvent(ev.id);
-    expect(detail.attendees.map((a) => a.name)).toEqual(["Person 1", "Person 2", "Person 3"]);
+    expect(detail.attendees.map((a) => a.name)).toEqual([
+      "Person 1",
+      "Person 2",
+      "Person 3",
+    ]);
     expect(detail.waitlist.map((a) => a.name)).toEqual(["Person 4"]);
   });
 
   it("promotes nobody when capacity grows and the waitlist is empty", () => {
     const ev = newEvent(1);
     svc.signUp(ev.id, person(1));
-    expect(svc.updateEvent(ev.manageToken, { capacity: 5 })).toMatchObject({ promotedCount: 0, seatsLeft: 4 });
+    expect(svc.updateEvent(ev.manageToken, { capacity: 5 })).toMatchObject({
+      promotedCount: 0,
+      seatsLeft: 4,
+    });
   });
 
   it("refuses to lower capacity below the confirmed headcount, but allows exactly that number", () => {
     const ev = newEvent(3);
     for (let i = 1; i <= 4; i++) svc.signUp(ev.id, person(i)); // 3 confirmed, 1 waiting
 
-    expectAppError(() => svc.updateEvent(ev.manageToken, { capacity: 2 }), "VALIDATION");
+    expectAppError(
+      () => svc.updateEvent(ev.manageToken, { capacity: 2 }),
+      "VALIDATION",
+    );
     expect(svc.getEvent(ev.id).attendees).toHaveLength(3);
-    expect(svc.updateEvent(ev.manageToken, { capacity: 3 }).promotedCount).toBe(0);
+    expect(svc.updateEvent(ev.manageToken, { capacity: 3 }).promotedCount).toBe(
+      0,
+    );
   });
 
   it("validates the update", () => {
     const ev = newEvent(1);
     expectAppError(() => svc.updateEvent(ev.manageToken, {}), "VALIDATION");
-    expectAppError(() => svc.updateEvent(ev.manageToken, { capacity: 0 }), "VALIDATION");
-    expectAppError(() => svc.updateEvent(ev.manageToken, { startsAt: "2026-12-31T00:00:00.000Z" }), "VALIDATION");
-    expectAppError(() => svc.updateEvent(ev.manageToken, { title: " " }), "VALIDATION");
+    expectAppError(
+      () => svc.updateEvent(ev.manageToken, { capacity: 0 }),
+      "VALIDATION",
+    );
+    expectAppError(
+      () =>
+        svc.updateEvent(ev.manageToken, {
+          startsAt: "2026-12-31T00:00:00.000Z",
+        }),
+      "VALIDATION",
+    );
+    expectAppError(
+      () => svc.updateEvent(ev.manageToken, { title: " " }),
+      "VALIDATION",
+    );
   });
 });
 
@@ -345,7 +433,9 @@ describe("list events: pagination", () => {
   function seedEvents(count: number) {
     // Hours apart so the order is unambiguous: event 0 is the soonest.
     for (let i = 0; i < count; i++) {
-      const startsAt = new Date(NOW.getTime() + (i + 1) * 3_600_000).toISOString();
+      const startsAt = new Date(
+        NOW.getTime() + (i + 1) * 3_600_000,
+      ).toISOString();
       svc.createEvent({ title: `E${i}`, startsAt, capacity: 1 });
     }
   }
@@ -353,7 +443,9 @@ describe("list events: pagination", () => {
   it("splits the list into pages without losing or repeating events, in the same order", () => {
     seedEvents(25);
 
-    const pages = [1, 2, 3].map((page) => svc.listEvents({ page, pageSize: 10 }));
+    const pages = [1, 2, 3].map((page) =>
+      svc.listEvents({ page, pageSize: 10 }),
+    );
 
     expect(pages.map((p) => p.items.length)).toEqual([10, 10, 5]);
     expect(pages.every((p) => p.total === 25)).toBe(true);
@@ -364,15 +456,26 @@ describe("list events: pagination", () => {
 
   it("defaults to page 1 with 10 per page, and accepts query-string strings", () => {
     seedEvents(12);
-    expect(svc.listEvents()).toMatchObject({ page: 1, pageSize: 10, total: 12 });
+    expect(svc.listEvents()).toMatchObject({
+      page: 1,
+      pageSize: 10,
+      total: 12,
+    });
     expect(svc.listEvents().items).toHaveLength(10);
-    expect(svc.listEvents({ page: "2", pageSize: "5" })).toMatchObject({ page: 2, pageSize: 5 });
+    expect(svc.listEvents({ page: "2", pageSize: "5" })).toMatchObject({
+      page: 2,
+      pageSize: 5,
+    });
   });
 
   it("returns an empty page beyond the last one and for no events at all", () => {
     expect(svc.listEvents()).toMatchObject({ items: [], total: 0 });
     seedEvents(3);
-    expect(svc.listEvents({ page: 9 })).toMatchObject({ items: [], total: 3, page: 9 });
+    expect(svc.listEvents({ page: 9 })).toMatchObject({
+      items: [],
+      total: 3,
+      page: 9,
+    });
   });
 
   it("rejects page 0, a huge pageSize and non-numbers", () => {
@@ -400,20 +503,35 @@ describe("organizer: change notifications", () => {
 
   it("tells everyone signed up, confirmed and waiting, when the start time changes", () => {
     const { s, rescheduled } = withNotices();
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     signUpVerified(s, ev.id, person(1));
     signUpVerified(s, ev.id, person(2)); // waitlisted
     s.signUp(ev.id, person(3)); // waitlisted, email never confirmed: gets no mail
 
     s.updateEvent(ev.manageToken, { startsAt: LATER });
 
-    expect(rescheduled.map((n) => n.email)).toEqual(["p1@example.com", "p2@example.com"]);
-    expect(rescheduled[0]).toMatchObject({ previousStartsAt: STARTS, eventStartsAt: LATER, eventTitle: "Meetup" });
+    expect(rescheduled.map((n) => n.email)).toEqual([
+      "p1@example.com",
+      "p2@example.com",
+    ]);
+    expect(rescheduled[0]).toMatchObject({
+      previousStartsAt: STARTS,
+      eventStartsAt: LATER,
+      eventTitle: "Meetup",
+    });
   });
 
   it("stays quiet when only the title or capacity changes, or the time is set to the same value", () => {
     const { s, rescheduled } = withNotices();
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 2 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 2,
+    });
     signUpVerified(s, ev.id, person(1));
 
     s.updateEvent(ev.manageToken, { title: "Renamed" });
@@ -425,7 +543,11 @@ describe("organizer: change notifications", () => {
 
   it("sends a promoted person only the promotion mail when time and capacity change together", () => {
     const { s, rescheduled, promoted } = withNotices();
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     signUpVerified(s, ev.id, person(1));
     signUpVerified(s, ev.id, person(2)); // will be promoted
     signUpVerified(s, ev.id, person(3)); // stays waiting
@@ -434,15 +556,26 @@ describe("organizer: change notifications", () => {
 
     expect(promoted.map((p) => p.email)).toEqual(["p2@example.com"]);
     expect(promoted[0].eventStartsAt).toBe(LATER);
-    expect(rescheduled.map((n) => n.email)).toEqual(["p1@example.com", "p3@example.com"]);
+    expect(rescheduled.map((n) => n.email)).toEqual([
+      "p1@example.com",
+      "p3@example.com",
+    ]);
   });
 
   it("tells everyone before the event is deleted, and nobody when it was empty", () => {
     const { s, deleted } = withNotices();
-    const full = s.createEvent({ title: "Full", startsAt: STARTS, capacity: 1 });
+    const full = s.createEvent({
+      title: "Full",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     signUpVerified(s, full.id, person(1));
     signUpVerified(s, full.id, person(2));
-    const empty = s.createEvent({ title: "Empty", startsAt: STARTS, capacity: 1 });
+    const empty = s.createEvent({
+      title: "Empty",
+      startsAt: STARTS,
+      capacity: 1,
+    });
 
     s.deleteEvent(full.manageToken);
     s.deleteEvent(empty.manageToken);
@@ -459,7 +592,11 @@ describe("organizer: change notifications", () => {
         throw new Error("outbox write failed");
       },
     });
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     signUpVerified(s, ev.id, person(1));
 
     expect(() => s.deleteEvent(ev.manageToken)).toThrow("outbox write failed");
@@ -471,16 +608,29 @@ describe("organizer: change notifications", () => {
 describe("organizer email and manage link", () => {
   function withOrganizerHook() {
     const links: OrganizerLink[] = [];
-    const s = createSeatsService(db, () => NOW, { onOrganizerLink: (l) => links.push(l) });
+    const s = createSeatsService(db, () => NOW, {
+      onOrganizerLink: (l) => links.push(l),
+    });
     return { s, links };
   }
 
   it("mails the manage link when an organizer email is given, normalised to lower case", () => {
     const { s, links } = withOrganizerHook();
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1, organizerEmail: "Boss@Example.com" });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+      organizerEmail: "Boss@Example.com",
+    });
 
     expect(links).toEqual([
-      { email: "boss@example.com", eventId: ev.id, eventTitle: "Meetup", eventStartsAt: STARTS, manageToken: ev.manageToken },
+      {
+        email: "boss@example.com",
+        eventId: ev.id,
+        eventTitle: "Meetup",
+        eventStartsAt: STARTS,
+        manageToken: ev.manageToken,
+      },
     ]);
   });
 
@@ -489,14 +639,25 @@ describe("organizer email and manage link", () => {
     s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
     expect(links).toEqual([]);
     expectAppError(
-      () => s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1, organizerEmail: "nope" }),
+      () =>
+        s.createEvent({
+          title: "Meetup",
+          startsAt: STARTS,
+          capacity: 1,
+          organizerEmail: "nope",
+        }),
       "VALIDATION",
     );
   });
 
   it("resends the link only to the email on file, for that event, and stays silent otherwise", () => {
     const { s, links } = withOrganizerHook();
-    const a = s.createEvent({ title: "A", startsAt: STARTS, capacity: 1, organizerEmail: "boss@example.com" });
+    const a = s.createEvent({
+      title: "A",
+      startsAt: STARTS,
+      capacity: 1,
+      organizerEmail: "boss@example.com",
+    });
     const b = s.createEvent({ title: "B", startsAt: STARTS, capacity: 1 });
     links.length = 0;
 
@@ -505,19 +666,38 @@ describe("organizer email and manage link", () => {
     expect(links).toEqual([]);
 
     s.requestManageLink(a.id, { email: "BOSS@example.com" });
-    expect(links.map((l) => [l.eventId, l.manageToken])).toEqual([[a.id, a.manageToken]]);
+    expect(links.map((l) => [l.eventId, l.manageToken])).toEqual([
+      [a.id, a.manageToken],
+    ]);
   });
 
   it("validates the request and the event", () => {
     const { s } = withOrganizerHook();
     const ev = s.createEvent({ title: "A", startsAt: STARTS, capacity: 1 });
-    expectAppError(() => s.requestManageLink(ev.id, { email: "nope" }), "VALIDATION");
-    expectAppError(() => s.requestManageLink("missing", { email: "a@b.co" }), "EVENT_NOT_FOUND");
+    expectAppError(
+      () => s.requestManageLink(ev.id, { email: "nope" }),
+      "VALIDATION",
+    );
+    expectAppError(
+      () => s.requestManageLink("missing", { email: "a@b.co" }),
+      "EVENT_NOT_FOUND",
+    );
   });
 
   it("cannot change the organizer email later through an update", () => {
-    const ev = svc.createEvent({ title: "A", startsAt: STARTS, capacity: 1, organizerEmail: "boss@example.com" });
-    expectAppError(() => svc.updateEvent(ev.manageToken, { organizerEmail: "thief@example.com" }), "VALIDATION");
+    const ev = svc.createEvent({
+      title: "A",
+      startsAt: STARTS,
+      capacity: 1,
+      organizerEmail: "boss@example.com",
+    });
+    expectAppError(
+      () =>
+        svc.updateEvent(ev.manageToken, {
+          organizerEmail: "thief@example.com",
+        }),
+      "VALIDATION",
+    );
   });
 });
 
@@ -538,32 +718,55 @@ describe("email confirmation (double opt-in)", () => {
 
   it("asks the new address to confirm, and until then the spot says the email is unconfirmed", () => {
     const { s, confirmations } = withConfirmHooks();
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 2 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 2,
+    });
 
     const reg = s.signUp(ev.id, person(1));
 
     expect(reg.emailVerified).toBe(false);
     expect(confirmations).toHaveLength(1);
-    expect(confirmations[0]).toMatchObject({ email: "p1@example.com", cancelToken: reg.cancelToken, eventTitle: "Meetup" });
+    expect(confirmations[0]).toMatchObject({
+      email: "p1@example.com",
+      cancelToken: reg.cancelToken,
+      eventTitle: "Meetup",
+    });
   });
 
   it("confirms with the private token, and confirming again changes nothing", () => {
     const { s } = withConfirmHooks();
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     const reg = s.signUp(ev.id, person(1));
 
     expect(s.verifyEmail(reg.cancelToken).emailVerified).toBe(true);
-    const firstTime = db.prepare("SELECT email_verified_at AS t FROM registrations").get();
-    createSeatsService(db, () => new Date("2027-06-01T00:00:00.000Z")).verifyEmail(reg.cancelToken);
+    const firstTime = db
+      .prepare("SELECT email_verified_at AS t FROM registrations")
+      .get();
+    createSeatsService(
+      db,
+      () => new Date("2027-06-01T00:00:00.000Z"),
+    ).verifyEmail(reg.cancelToken);
 
-    expect(db.prepare("SELECT email_verified_at AS t FROM registrations").get()).toEqual(firstTime);
+    expect(
+      db.prepare("SELECT email_verified_at AS t FROM registrations").get(),
+    ).toEqual(firstTime);
     expect(s.getRegistration(reg.cancelToken).emailVerified).toBe(true);
     expectAppError(() => s.verifyEmail("nope"), "REGISTRATION_NOT_FOUND");
   });
 
   it("still gives an unconfirmed person the seat, but sends the promotion mail only to a confirmed one", () => {
     const { s, promoted } = withConfirmHooks();
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     const first = signUpVerified(s, ev.id, person(1));
     const stranger = s.signUp(ev.id, person(2)); // someone typed this address: never confirmed
     signUpVerified(s, ev.id, person(3));
@@ -578,7 +781,11 @@ describe("email confirmation (double opt-in)", () => {
 
   it("repeats the confirmation mail, not the spot link, when an unconfirmed address asks for its link", () => {
     const { s, confirmations, linkRequests } = withConfirmHooks();
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 1,
+    });
     s.signUp(ev.id, person(1));
     confirmations.length = 0;
 
@@ -590,7 +797,11 @@ describe("email confirmation (double opt-in)", () => {
 
   it("keeps event-deleted notices away from unconfirmed addresses", () => {
     const { s, deleted } = withConfirmHooks();
-    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 3 });
+    const ev = s.createEvent({
+      title: "Meetup",
+      startsAt: STARTS,
+      capacity: 3,
+    });
     signUpVerified(s, ev.id, person(1));
     s.signUp(ev.id, person(2));
 
@@ -612,8 +823,13 @@ describe("organizer: delete", () => {
 
     expect(result.removedRegistrations).toBe(2);
     expectAppError(() => svc.getEvent(ev.id), "EVENT_NOT_FOUND");
-    expectAppError(() => svc.getRegistration(a.cancelToken), "REGISTRATION_NOT_FOUND");
-    expect(db.prepare("SELECT COUNT(*) AS n FROM registrations").get()).toEqual({ n: 1 });
+    expectAppError(
+      () => svc.getRegistration(a.cancelToken),
+      "REGISTRATION_NOT_FOUND",
+    );
+    expect(db.prepare("SELECT COUNT(*) AS n FROM registrations").get()).toEqual(
+      { n: 1 },
+    );
     expect(svc.getEvent(other.id).attendees).toHaveLength(1);
   });
 

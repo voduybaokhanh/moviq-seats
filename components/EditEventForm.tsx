@@ -44,13 +44,17 @@ export function EditEventForm({ token, title, startsAt, capacity }: Props) {
     if (form.get("startsAt") !== localStart) {
       body.startsAt = new Date(String(form.get("startsAt"))).toISOString();
     }
-    if (Number(form.get("capacity")) !== capacity) body.capacity = Number(form.get("capacity"));
+    if (Number(form.get("capacity")) !== capacity)
+      body.capacity = Number(form.get("capacity"));
     if (Object.keys(body).length === 0) {
       setMessage("No changes to save.");
       return;
     }
     return run(async () => {
-      const result = await api<UpdateEventResult>(`/api/manage/${token}`, { method: "PATCH", body });
+      const result = await api<UpdateEventResult>(`/api/manage/${token}`, {
+        method: "PATCH",
+        body,
+      });
       setMessage(
         result.promotedCount > 0
           ? `Saved. ${result.promotedCount} ${result.promotedCount === 1 ? "person was" : "people were"} moved off the waitlist (those with a confirmed email were notified).`
@@ -64,15 +68,36 @@ export function EditEventForm({ token, title, startsAt, capacity }: Props) {
     <form key={localStart} onSubmit={onSubmit} className="card stack">
       <div className="field">
         <label htmlFor="title">Title</label>
-        <input id="title" name="title" defaultValue={title} required maxLength={120} />
+        <input
+          id="title"
+          name="title"
+          defaultValue={title}
+          required
+          maxLength={120}
+        />
       </div>
       <div className="field">
         <label htmlFor="startsAt">Date and time (your time zone)</label>
-        <input id="startsAt" name="startsAt" type="datetime-local" defaultValue={localStart} required />
+        <input
+          id="startsAt"
+          name="startsAt"
+          type="datetime-local"
+          defaultValue={localStart}
+          required
+        />
       </div>
       <div className="field">
         <label htmlFor="capacity">Capacity</label>
-        <input id="capacity" name="capacity" type="number" min={1} max={10000} step={1} defaultValue={capacity} required />
+        <input
+          id="capacity"
+          name="capacity"
+          type="number"
+          min={1}
+          max={10000}
+          step={1}
+          defaultValue={capacity}
+          required
+        />
       </div>
       {error && (
         <p role="alert" className="error">

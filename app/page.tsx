@@ -9,7 +9,10 @@ export const dynamic = "force-dynamic";
 export default async function Home({ searchParams }: PageProps<"/">) {
   const raw = (await searchParams).page;
   // A missing or garbage ?page= falls back to the first page instead of erroring.
-  const page = Math.max(1, Number.parseInt(Array.isArray(raw) ? raw[0] : (raw ?? ""), 10) || 1);
+  const page = Math.max(
+    1,
+    Number.parseInt(Array.isArray(raw) ? raw[0] : (raw ?? ""), 10) || 1,
+  );
   const { items: events, total, pageSize } = seats().listEvents({ page });
 
   return (
@@ -17,7 +20,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       <h1>Events</h1>
       {events.length === 0 ? (
         <p className="muted">
-          {total === 0 ? "No events yet. Create the first one below." : "No events on this page."}
+          {total === 0
+            ? "No events yet. Create the first one below."
+            : "No events on this page."}
         </p>
       ) : (
         <ul className="list">

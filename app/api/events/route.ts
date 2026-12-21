@@ -6,7 +6,9 @@ export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
   return handle(() =>
-    ok(seats().listEvents(Object.fromEntries(new URL(request.url).searchParams))),
+    ok(
+      seats().listEvents(Object.fromEntries(new URL(request.url).searchParams)),
+    ),
   );
 }
 
@@ -16,7 +18,11 @@ export function POST(request: Request) {
     const body = await readJson(request);
     const email = (body as { organizerEmail?: unknown } | null)?.organizerEmail;
     if (typeof email === "string") {
-      limitRequest(request, RULES.createEventPerEmail, email.trim().toLowerCase().slice(0, 254));
+      limitRequest(
+        request,
+        RULES.createEventPerEmail,
+        email.trim().toLowerCase().slice(0, 254),
+      );
     }
     return ok(seats().createEvent(body), 201);
   });

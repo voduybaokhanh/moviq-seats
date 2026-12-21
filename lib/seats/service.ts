@@ -117,10 +117,7 @@ export function createSeatsService(
 
   // Moves the first `slots` waitlisted people (sign-up order) to confirmed.
   // Must run inside the caller's write transaction.
-  function promoteFromWaitlist(
-    eventId: string,
-    slots: number,
-  ): PromotedRow[] {
+  function promoteFromWaitlist(eventId: string, slots: number): PromotedRow[] {
     if (slots <= 0) return [];
     const rows = db
       .prepare(
@@ -234,7 +231,12 @@ export function createSeatsService(
             "SELECT title, starts_at, manage_token, organizer_email FROM events WHERE id = ?",
           )
           .get(eventId) as
-          | { title: string; starts_at: string; manage_token: string; organizer_email: string | null }
+          | {
+              title: string;
+              starts_at: string;
+              manage_token: string;
+              organizer_email: string | null;
+            }
           | undefined;
         if (!event) throw new AppError("EVENT_NOT_FOUND", "Event not found");
         if (event.organizer_email !== email) return;
@@ -265,7 +267,11 @@ export function createSeatsService(
         const attendees: ManagedAttendee[] = [];
         const waitlist: ManagedAttendee[] = [];
         for (const r of regs) {
-          const who = { name: r.name, email: r.email, emailVerified: r.email_verified_at !== null };
+          const who = {
+            name: r.name,
+            email: r.email,
+            emailVerified: r.email_verified_at !== null,
+          };
           if (r.status === "confirmed") {
             attendees.push({ ...who, waitlistPosition: null });
           } else {
@@ -291,7 +297,9 @@ export function createSeatsService(
             });
           }
           db.prepare("DELETE FROM events WHERE id = ?").run(event.id);
-          return { removedRegistrations: event.confirmed_count + event.waitlist_count };
+          return {
+            removedRegistrations: event.confirmed_count + event.waitlist_count,
+          };
         })
         .immediate();
     },
@@ -317,14 +325,21 @@ export function createSeatsService(
             "UPDATE events SET title = ?, starts_at = ?, capacity = ? WHERE id = ?",
           ).run(
             data.title ?? event.title,
-            data.startsAt === undefined ? event.starts_at : new Date(data.startsAt).toISOString(),
+            data.startsAt === undefined
+              ? event.starts_at
+              : new Date(data.startsAt).toISOString(),
             capacity,
             event.id,
           );
           const title = data.title ?? event.title;
           const startsAt =
-            data.startsAt === undefined ? event.starts_at : new Date(data.startsAt).toISOString();
-          const promoted = promoteFromWaitlist(event.id, capacity - event.confirmed_count);
+            data.startsAt === undefined
+              ? event.starts_at
+              : new Date(data.startsAt).toISOString();
+          const promoted = promoteFromWaitlist(
+            event.id,
+            capacity - event.confirmed_count,
+          );
           notifyPromoted(promoted);
           if (startsAt !== event.starts_at) {
             // People promoted just now already got a mail that shows the new time.
@@ -345,7 +360,10 @@ export function createSeatsService(
           return { eventId: event.id, promoted };
         })
         .immediate();
-      return { ...toSummary(findEvent(eventId)), promotedCount: promoted.length };
+      return {
+        ...toSummary(findEvent(eventId)),
+        promotedCount: promoted.length,
+      };
     },
 
     // Upcoming events first (soonest on top), then past ones (most recent first).
@@ -366,7 +384,9 @@ export function createSeatsService(
             limit: pageSize,
             offset: (page - 1) * pageSize,
           }) as EventRow[];
-        const { total } = db.prepare("SELECT COUNT(*) AS total FROM events").get() as {
+        const { total } = db
+          .prepare("SELECT COUNT(*) AS total FROM events")
+          .get() as {
           total: number;
         };
         return { items: rows.map(toSummary), total, page, pageSize };
@@ -529,7 +549,9 @@ export function createSeatsService(
           const reg = findRegistrationByToken(token);
           db.prepare("DELETE FROM registrations WHERE id = ?").run(reg.id);
           const promoted =
-            reg.status === "confirmed" ? promoteFromWaitlist(reg.event_id, 1) : [];
+            reg.status === "confirmed"
+              ? promoteFromWaitlist(reg.event_id, 1)
+              : [];
           notifyPromoted(promoted);
           return promoted;
         })
