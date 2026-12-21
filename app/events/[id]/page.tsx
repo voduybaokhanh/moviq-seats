@@ -1,5 +1,5 @@
 import { LocalTime } from "@/components/LocalTime";
-import { ResendLinkForm } from "@/components/ResendLinkForm";
+import { EmailRequestForm } from "@/components/EmailRequestForm";
 import { SignupForm } from "@/components/SignupForm";
 import { orNotFound, seats } from "@/lib/seats/instance";
 
@@ -59,7 +59,20 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
       )}
 
       <h2>Lost your link?</h2>
-      <ResendLinkForm eventId={event.id} />
+      <EmailRequestForm
+        endpoint={`/api/events/${event.id}/resend-link`}
+        label="Email you signed up with"
+        buttonText="Email me my link"
+        sentText="If that email is registered for this event, we sent your link to it. Check your inbox."
+      />
+
+      <h2>Organizer? Lost your manage link?</h2>
+      <EmailRequestForm
+        endpoint={`/api/events/${event.id}/resend-manage-link`}
+        label="Organizer email you gave when creating the event"
+        buttonText="Email me the manage link"
+        sentText="If that is the organizer email for this event, we sent the manage link to it. Check your inbox."
+      />
     </>
   );
 }

@@ -7,6 +7,7 @@ import { GET as listEvents, POST as createEvent } from "../app/api/events/route"
 import { GET as getEvent } from "../app/api/events/[id]/route";
 import { POST as signUp } from "../app/api/events/[id]/registrations/route";
 import { POST as resendLink } from "../app/api/events/[id]/resend-link/route";
+import { POST as resendManageLink } from "../app/api/events/[id]/resend-manage-link/route";
 import { DELETE as cancel } from "../app/api/registrations/[token]/route";
 import { DELETE as deleteManaged, GET as getManaged, PATCH as patchManaged } from "../app/api/manage/[token]/route";
 import fs from "node:fs";
@@ -168,6 +169,25 @@ describe("API contract", () => {
     const bad = await listEvents(new Request("http://test/api/events?pageSize=500"));
     expect(bad.status).toBe(400);
     expect((await body(bad)).error?.code).toBe("VALIDATION");
+  });
+
+  it("answers a manage-link request identically whether or not the email is the organizer's", async () => {
+    const created = await createEvent(
+      json({
+        title: "Org mail",
+        startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        capacity: 1,
+        organizerEmail: "boss@x.co",
+      }),
+    );
+    const id = (await body(created)).data!.id;
+
+    const right = await resendManageLink(json({ email: "boss@x.co" }), ctx({ id }));
+    const wrong = await resendManageLink(json({ email: "stranger@x.co" }), ctx({ id }));
+
+    expect(right.status).toBe(202);
+    expect(wrong.status).toBe(202);
+    expect(await body(right)).toEqual(await body(wrong));
   });
 
   it("rejects a body that is not valid JSON with 400", async () => {

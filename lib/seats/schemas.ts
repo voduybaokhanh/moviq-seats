@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-export const createEventSchema = z.object({
+// Lower-cased so the (event, email) uniqueness is case-insensitive.
+const emailSchema = z
+  .email()
+  .max(254)
+  .transform((v) => v.toLowerCase());
+
+const eventFields = z.object({
   title: z.string().trim().min(1, "Title is required").max(120),
   // ISO-8601 instant, e.g. 2027-01-15T18:30:00.000Z
   startsAt: z.iso.datetime({
@@ -13,16 +19,13 @@ export const createEventSchema = z.object({
     .max(10_000),
 });
 
-// Any subset of the creation fields, but at least one.
-export const updateEventSchema = createEventSchema
+// The organizer email is optional and only settable at creation: it receives the manage link.
+export const createEventSchema = eventFields.extend({ organizerEmail: emailSchema.optional() });
+
+// Any subset of title, time and capacity, but at least one.
+export const updateEventSchema = eventFields
   .partial()
   .refine((o) => Object.values(o).some((v) => v !== undefined), "Nothing to update");
-
-// Lower-cased so the (event, email) uniqueness is case-insensitive.
-const emailSchema = z
-  .email()
-  .max(254)
-  .transform((v) => v.toLowerCase());
 
 export const signUpSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),

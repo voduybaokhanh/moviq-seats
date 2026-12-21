@@ -1,6 +1,7 @@
 import type {
   DeletedNotice,
   LinkRequest,
+  OrganizerLink,
   PromotedAttendee,
   RescheduledNotice,
 } from "../seats/types";
@@ -73,6 +74,21 @@ export function eventDeletedMail(n: DeletedNotice): Mail {
       "",
       `The organizer cancelled "${n.eventTitle}" (${whenUtc(n.eventStartsAt)}).`,
       "Your spot no longer exists and there is nothing more for you to do.",
+    ].join("\n"),
+  };
+}
+
+export function organizerLinkMail(o: OrganizerLink, baseUrl: string): Mail {
+  return {
+    to: o.email,
+    subject: `Manage your event: ${o.eventTitle}`,
+    text: [
+      `Your event "${o.eventTitle}" (${whenUtc(o.eventStartsAt)}) is set up.`,
+      "",
+      `Share with attendees: ${baseUrl}/events/${o.eventId}`,
+      `Manage it (edit, see sign-ups, delete): ${baseUrl}/manage/${o.manageToken}`,
+      "",
+      "Keep the manage link private: anyone who has it can change or delete the event.",
     ].join("\n"),
   };
 }

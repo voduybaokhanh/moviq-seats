@@ -5,6 +5,7 @@ import { createSeatsService, type SeatsService } from "../lib/seats/service";
 import type {
   DeletedNotice,
   LinkRequest,
+  OrganizerLink,
   PromotedAttendee,
   RescheduledNotice,
 } from "../lib/seats/types";
@@ -452,6 +453,59 @@ describe("organizer: change notifications", () => {
     expect(() => s.deleteEvent(ev.manageToken)).toThrow("outbox write failed");
 
     expect(s.getEvent(ev.id).attendees).toHaveLength(1);
+  });
+});
+
+describe("organizer email and manage link", () => {
+  function withOrganizerHook() {
+    const links: OrganizerLink[] = [];
+    const s = createSeatsService(db, () => NOW, { onOrganizerLink: (l) => links.push(l) });
+    return { s, links };
+  }
+
+  it("mails the manage link when an organizer email is given, normalised to lower case", () => {
+    const { s, links } = withOrganizerHook();
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1, organizerEmail: "Boss@Example.com" });
+
+    expect(links).toEqual([
+      { email: "boss@example.com", eventId: ev.id, eventTitle: "Meetup", eventStartsAt: STARTS, manageToken: ev.manageToken },
+    ]);
+  });
+
+  it("sends nothing when no organizer email is given, and rejects a malformed one", () => {
+    const { s, links } = withOrganizerHook();
+    s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    expect(links).toEqual([]);
+    expectAppError(
+      () => s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1, organizerEmail: "nope" }),
+      "VALIDATION",
+    );
+  });
+
+  it("resends the link only to the email on file, for that event, and stays silent otherwise", () => {
+    const { s, links } = withOrganizerHook();
+    const a = s.createEvent({ title: "A", startsAt: STARTS, capacity: 1, organizerEmail: "boss@example.com" });
+    const b = s.createEvent({ title: "B", startsAt: STARTS, capacity: 1 });
+    links.length = 0;
+
+    s.requestManageLink(a.id, { email: "stranger@example.com" });
+    s.requestManageLink(b.id, { email: "boss@example.com" }); // event B has no organizer email
+    expect(links).toEqual([]);
+
+    s.requestManageLink(a.id, { email: "BOSS@example.com" });
+    expect(links.map((l) => [l.eventId, l.manageToken])).toEqual([[a.id, a.manageToken]]);
+  });
+
+  it("validates the request and the event", () => {
+    const { s } = withOrganizerHook();
+    const ev = s.createEvent({ title: "A", startsAt: STARTS, capacity: 1 });
+    expectAppError(() => s.requestManageLink(ev.id, { email: "nope" }), "VALIDATION");
+    expectAppError(() => s.requestManageLink("missing", { email: "a@b.co" }), "EVENT_NOT_FOUND");
+  });
+
+  it("cannot change the organizer email later through an update", () => {
+    const ev = svc.createEvent({ title: "A", startsAt: STARTS, capacity: 1, organizerEmail: "boss@example.com" });
+    expectAppError(() => svc.updateEvent(ev.manageToken, { organizerEmail: "thief@example.com" }), "VALIDATION");
   });
 });
 

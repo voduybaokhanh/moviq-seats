@@ -188,10 +188,55 @@ export function createSeatsService(
       // starts_at is normalised so string comparison in SQL (listEvents ordering) matches time order.
       const startsAt = new Date(data.startsAt).toISOString();
       const manageToken = randomBytes(24).toString("base64url");
-      db.prepare(
-        "INSERT INTO events (id, title, starts_at, capacity, created_at, manage_token) VALUES (?, ?, ?, ?, ?, ?)",
-      ).run(id, data.title, startsAt, data.capacity, now().toISOString(), manageToken);
-      return { ...toSummary(findEvent(id)), manageToken };
+      return db
+        .transaction((): CreatedEvent => {
+          db.prepare(
+            "INSERT INTO events (id, title, starts_at, capacity, created_at, manage_token, organizer_email) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          ).run(
+            id,
+            data.title,
+            startsAt,
+            data.capacity,
+            now().toISOString(),
+            manageToken,
+            data.organizerEmail ?? null,
+          );
+          if (data.organizerEmail) {
+            hooks.onOrganizerLink?.({
+              email: data.organizerEmail,
+              eventId: id,
+              eventTitle: data.title,
+              eventStartsAt: startsAt,
+              manageToken,
+            });
+          }
+          return { ...toSummary(findEvent(id)), manageToken };
+        })
+        .immediate();
+    },
+
+    // Same silence as requestLink: a known event always "succeeds", so the response does not
+    // reveal whether an organizer email is on file or what it is.
+    requestManageLink(eventId: string, input: unknown): void {
+      const { email } = parse(resendLinkSchema, input);
+      db.transaction(() => {
+        const event = db
+          .prepare(
+            "SELECT title, starts_at, manage_token, organizer_email FROM events WHERE id = ?",
+          )
+          .get(eventId) as
+          | { title: string; starts_at: string; manage_token: string; organizer_email: string | null }
+          | undefined;
+        if (!event) throw new AppError("EVENT_NOT_FOUND", "Event not found");
+        if (event.organizer_email !== email) return;
+        hooks.onOrganizerLink?.({
+          email,
+          eventId,
+          eventTitle: event.title,
+          eventStartsAt: event.starts_at,
+          manageToken: event.manage_token,
+        });
+      }).immediate();
     },
 
     // Organizer view of the event, located by the secret manage token.

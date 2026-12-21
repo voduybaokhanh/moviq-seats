@@ -46,3 +46,15 @@ it("a link request queues mail only for a registered email", () => {
   svc.requestLink(ev.id, { email: "c@example.com" });
   expect(queued().map((m) => m.to_)).toEqual(["c@example.com"]);
 });
+
+it("creating an event with an organizer email queues the manage link; asking again queues it again", () => {
+  const svc = seats();
+  getDb().prepare("DELETE FROM outbox").run();
+
+  const ev = svc.createEvent({ title: "Flow3", startsAt: STARTS, capacity: 1, organizerEmail: "boss@example.com" });
+  svc.requestManageLink(ev.id, { email: "boss@example.com" });
+
+  const mail = queued();
+  expect(mail.map((m) => m.to_)).toEqual(["boss@example.com", "boss@example.com"]);
+  expect(mail.every((m) => m.body.includes(`/manage/${ev.manageToken}`))).toBe(true);
+});

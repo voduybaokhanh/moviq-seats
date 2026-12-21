@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { eventDeletedMail, promotedMail, rescheduledMail, resendLinkMail } from "../lib/mail/templates";
+import { eventDeletedMail, organizerLinkMail, promotedMail, rescheduledMail, resendLinkMail } from "../lib/mail/templates";
 
 it("promotion mail goes to the promoted person and links to their private spot page", () => {
   const mail = promotedMail(
@@ -70,4 +70,16 @@ it("deleted-event mail names the event and carries no link", () => {
   expect(mail.to).toBe("linh@example.com");
   expect(mail.subject).toBe("Cancelled: Design review");
   expect(mail.text).not.toContain("http");
+});
+
+it("organizer mail carries both the public and the private manage link with a warning", () => {
+  const mail = organizerLinkMail(
+    { email: "boss@example.com", eventId: "e1", eventTitle: "Design review", eventStartsAt: "2027-02-01T18:00:00.000Z", manageToken: "mgr1" },
+    "https://seats.example.com",
+  );
+
+  expect(mail.to).toBe("boss@example.com");
+  expect(mail.text).toContain("https://seats.example.com/events/e1");
+  expect(mail.text).toContain("https://seats.example.com/manage/mgr1");
+  expect(mail.text).toMatch(/private/i);
 });

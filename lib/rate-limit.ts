@@ -13,6 +13,8 @@ export const RULES = {
   resendLink: { name: "resend-link", limit: 3, windowSeconds: 600 },
   // Stops one inbox being flooded from many IPs.
   resendLinkPerEmail: { name: "resend-link-email", limit: 3, windowSeconds: 3600 },
+  resendManageLink: { name: "resend-manage-link", limit: 3, windowSeconds: 600 },
+  resendManageLinkPerEmail: { name: "resend-manage-link-email", limit: 3, windowSeconds: 3600 },
 } satisfies Record<string, Rule>;
 
 // First hop of X-Forwarded-For. Only trustworthy behind a reverse proxy that sets or

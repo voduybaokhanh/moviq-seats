@@ -12,6 +12,7 @@ export function CreateEventForm() {
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    const organizerEmail = String(form.get("organizerEmail") ?? "").trim();
     return run(async () => {
       const event = await api<CreatedEvent>("/api/events", {
         method: "POST",
@@ -20,6 +21,8 @@ export function CreateEventForm() {
           // datetime-local has no zone; the browser interprets it as local time.
           startsAt: new Date(String(form.get("startsAt"))).toISOString(),
           capacity: Number(form.get("capacity")),
+          // Optional: only sent when filled in, so the server never sees an empty string.
+          ...(organizerEmail ? { organizerEmail } : {}),
         },
       });
       // The manage URL is the organizer's only key, so send them straight to it.
@@ -48,6 +51,20 @@ export function CreateEventForm() {
           step={1}
           required
         />
+      </div>
+      <div className="field">
+        <label htmlFor="organizerEmail">Your email (optional)</label>
+        <input
+          id="organizerEmail"
+          name="organizerEmail"
+          type="email"
+          maxLength={254}
+          autoComplete="email"
+          aria-describedby="organizerEmailHelp"
+        />
+        <small id="organizerEmailHelp" className="muted">
+          We email you the manage link, and can send it again if you lose it. Without it, a lost link cannot be recovered.
+        </small>
       </div>
       {error && (
         <p role="alert" className="error">

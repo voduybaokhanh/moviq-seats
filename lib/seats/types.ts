@@ -100,12 +100,22 @@ export interface DeletedNotice {
   eventStartsAt: string;
 }
 
+// Sent to the organizer's own email: the secret link that edits and deletes the event.
+export interface OrganizerLink {
+  email: string;
+  eventId: string;
+  eventTitle: string;
+  eventStartsAt: string;
+  manageToken: string;
+}
+
 // Side effects the service triggers while a change is being made, inside its transaction.
 // Hooks must only write to the same database (the mail outbox does): if one throws, the
 // whole change is rolled back, so a change never exists without the mail it promised.
 export interface SeatsHooks {
   onPromoted?: (promoted: PromotedAttendee) => void;
   onLinkRequested?: (request: LinkRequest) => void;
+  onOrganizerLink?: (link: OrganizerLink) => void;
   onRescheduled?: (notice: RescheduledNotice) => void;
   onEventDeleted?: (notice: DeletedNotice) => void;
 }

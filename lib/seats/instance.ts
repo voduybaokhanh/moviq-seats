@@ -6,6 +6,7 @@ import { appUrl, getMailer, type Mail } from "../mail/mailer";
 import { drainSoon, enqueueMail } from "../mail/outbox";
 import {
   eventDeletedMail,
+  organizerLinkMail,
   promotedMail,
   rescheduledMail,
   resendLinkMail,
@@ -24,6 +25,7 @@ export function seats() {
   return createSeatsService(db, () => new Date(), {
     onPromoted: (p) => queue(promotedMail(p, appUrl())),
     onLinkRequested: (r) => queue(resendLinkMail(r, appUrl())),
+    onOrganizerLink: (o) => queue(organizerLinkMail(o, appUrl())),
     onRescheduled: (n) => queue(rescheduledMail(n, appUrl())),
     onEventDeleted: (n) => queue(eventDeletedMail(n)),
   });
