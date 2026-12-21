@@ -1,5 +1,6 @@
 import { handle, ok, readJson } from "@/lib/http";
-import { seats } from "@/lib/seats/instance";
+import { RULES } from "@/lib/rate-limit";
+import { limitRequest, seats } from "@/lib/seats/instance";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,8 @@ export function GET() {
 }
 
 export function POST(request: Request) {
-  return handle(async () =>
-    ok(seats().createEvent(await readJson(request)), 201),
-  );
+  return handle(async () => {
+    limitRequest(request, RULES.createEvent);
+    return ok(seats().createEvent(await readJson(request)), 201);
+  });
 }

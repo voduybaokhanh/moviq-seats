@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getDb } from "../db";
 import { AppError } from "../errors";
+import { clientIp, createRateLimiter, type Rule } from "../rate-limit";
 import { appUrl, getMailer, type Mail } from "../mail/mailer";
 import { promotedMail, resendLinkMail } from "../mail/templates";
 import { createSeatsService } from "./service";
@@ -36,4 +37,9 @@ export function orNotFound<T>(load: () => T): T {
     }
     throw e;
   }
+}
+
+// Counts one request from this client against `rule`; throws RATE_LIMITED when over the limit.
+export function limitRequest(request: Request, rule: Rule, subject?: string): void {
+  createRateLimiter(getDb()).hit(rule, subject ?? clientIp(request));
 }

@@ -5,10 +5,12 @@ export type ErrorCode =
   | "ALREADY_REGISTERED"
   | "EVENT_STARTED"
   | "BUSY"
+  | "RATE_LIMITED"
   | "INTERNAL";
 
 const STATUS: Record<ErrorCode, number> = {
   BUSY: 503,
+  RATE_LIMITED: 429,
   VALIDATION: 400,
   EVENT_NOT_FOUND: 404,
   REGISTRATION_NOT_FOUND: 404,
@@ -23,6 +25,8 @@ export class AppError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
+    /** Only for RATE_LIMITED: becomes the Retry-After header. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.httpStatus = STATUS[code];

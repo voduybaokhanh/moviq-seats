@@ -36,7 +36,13 @@ export async function handle(
         {
           error: { code: e.code, message: e.message },
         } satisfies ApiResponse<never>,
-        { status: e.httpStatus },
+        {
+          status: e.httpStatus,
+          headers:
+            e.retryAfterSeconds === undefined
+              ? undefined
+              : { "Retry-After": String(e.retryAfterSeconds) },
+        },
       );
     }
     console.error("Unhandled API error", e);

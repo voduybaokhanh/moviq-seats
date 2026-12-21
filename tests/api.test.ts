@@ -12,13 +12,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { openDb } from "../lib/db";
+import { RULES } from "../lib/rate-limit";
 import { handle, ok } from "../lib/http";
 import { createSeatsService } from "../lib/seats/service";
 
-const json = (body: unknown) =>
+// Each request gets its own client IP unless a test pins one, so the rate limiter
+// does not couple unrelated tests that share the in-memory database.
+let nextIp = 0;
+const json = (body: unknown, ip = `10.0.0.${++nextIp}`) =>
   new Request("http://test/api", {
     method: "POST",
     body: JSON.stringify(body),
+    headers: { "x-forwarded-for": ip },
   });
 const ctx = (params: Record<string, string>) =>
   ({ params: Promise.resolve(params) }) as never;
@@ -107,6 +112,21 @@ describe("API contract", () => {
     expect(known.status).toBe(202);
     expect(unknown.status).toBe(202);
     expect(await body(known)).toEqual(await body(unknown));
+  });
+
+  it("answers 429 with Retry-After after too many sign-ups from one IP, without affecting other IPs", async () => {
+    const id = await newEvent(100);
+    const fromSameIp = (n: number) =>
+      signUp(json({ name: `P${n}`, email: `p${n}@x.co` }, "203.0.113.7"), ctx({ id }));
+
+    for (let n = 0; n < RULES.signUp.limit; n++) expect((await fromSameIp(n)).status).toBe(201);
+    const blocked = await fromSameIp(99);
+
+    expect(blocked.status).toBe(429);
+    expect((await body(blocked)).error?.code).toBe("RATE_LIMITED");
+    expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
+    const other = await signUp(json({ name: "Z", email: "z@x.co" }, "198.51.100.1"), ctx({ id }));
+    expect(other.status).toBe(201);
   });
 
   it("rejects a body that is not valid JSON with 400", async () => {
