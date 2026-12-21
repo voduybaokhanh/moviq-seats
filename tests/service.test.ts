@@ -258,6 +258,72 @@ describe("resend link", () => {
   });
 });
 
+describe("organizer: view and edit", () => {
+  it("gives every event its own manage token, and the token unlocks the organizer view with emails", () => {
+    const a = svc.createEvent({ title: "A", startsAt: STARTS, capacity: 1 });
+    const b = svc.createEvent({ title: "B", startsAt: STARTS, capacity: 1 });
+    svc.signUp(a.id, person(1));
+    svc.signUp(a.id, person(2));
+
+    expect(a.manageToken).not.toBe(b.manageToken);
+    const managed = svc.getManagedEvent(a.manageToken);
+    expect(managed.attendees.map((x) => x.email)).toEqual(["p1@example.com"]);
+    expect(managed.waitlist.map((x) => [x.email, x.waitlistPosition])).toEqual([["p2@example.com", 1]]);
+  });
+
+  it("rejects an unknown manage token, and an attendee's cancel token is not one", () => {
+    const ev = newEvent(1);
+    const reg = svc.signUp(ev.id, person(1));
+    expectAppError(() => svc.getManagedEvent("nope"), "EVENT_NOT_FOUND");
+    expectAppError(() => svc.getManagedEvent(reg.cancelToken), "EVENT_NOT_FOUND");
+    expectAppError(() => svc.updateEvent(reg.cancelToken, { title: "x" }), "EVENT_NOT_FOUND");
+  });
+
+  it("changes only the fields that were sent", () => {
+    const ev = newEvent(3);
+    const updated = svc.updateEvent(ev.manageToken, { title: "Renamed" });
+    expect(updated).toMatchObject({ title: "Renamed", capacity: 3, startsAt: STARTS, promotedCount: 0 });
+  });
+
+  it("promotes waitlisted people in order, and tells the hook, when capacity goes up", () => {
+    const promoted: PromotedAttendee[] = [];
+    const s = createSeatsService(db, () => NOW, { onPromoted: (p) => promoted.push(p) });
+    const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
+    for (let i = 1; i <= 4; i++) s.signUp(ev.id, person(i)); // 1 confirmed, 3 waiting
+
+    const result = s.updateEvent(ev.manageToken, { capacity: 3 });
+
+    expect(result.promotedCount).toBe(2);
+    expect(promoted.map((p) => p.name)).toEqual(["Person 2", "Person 3"]);
+    const detail = s.getEvent(ev.id);
+    expect(detail.attendees.map((a) => a.name)).toEqual(["Person 1", "Person 2", "Person 3"]);
+    expect(detail.waitlist.map((a) => a.name)).toEqual(["Person 4"]);
+  });
+
+  it("promotes nobody when capacity grows and the waitlist is empty", () => {
+    const ev = newEvent(1);
+    svc.signUp(ev.id, person(1));
+    expect(svc.updateEvent(ev.manageToken, { capacity: 5 })).toMatchObject({ promotedCount: 0, seatsLeft: 4 });
+  });
+
+  it("refuses to lower capacity below the confirmed headcount, but allows exactly that number", () => {
+    const ev = newEvent(3);
+    for (let i = 1; i <= 4; i++) svc.signUp(ev.id, person(i)); // 3 confirmed, 1 waiting
+
+    expectAppError(() => svc.updateEvent(ev.manageToken, { capacity: 2 }), "VALIDATION");
+    expect(svc.getEvent(ev.id).attendees).toHaveLength(3);
+    expect(svc.updateEvent(ev.manageToken, { capacity: 3 }).promotedCount).toBe(0);
+  });
+
+  it("validates the update", () => {
+    const ev = newEvent(1);
+    expectAppError(() => svc.updateEvent(ev.manageToken, {}), "VALIDATION");
+    expectAppError(() => svc.updateEvent(ev.manageToken, { capacity: 0 }), "VALIDATION");
+    expectAppError(() => svc.updateEvent(ev.manageToken, { startsAt: "2026-12-31T00:00:00.000Z" }), "VALIDATION");
+    expectAppError(() => svc.updateEvent(ev.manageToken, { title: " " }), "VALIDATION");
+  });
+});
+
 describe("list events", () => {
   it("lists upcoming events soonest first, then past events most recent first", () => {
     const at = (iso: string) =>

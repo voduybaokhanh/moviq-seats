@@ -41,6 +41,28 @@ export interface CancelResult {
   promotedName: string | null;
 }
 
+// Returned once, when the event is created: the secret that unlocks editing and deleting it.
+export interface CreatedEvent extends EventSummary {
+  manageToken: string;
+}
+
+// Organizer view: unlike the public view it includes each attendee's email.
+export interface ManagedAttendee {
+  name: string;
+  email: string;
+  waitlistPosition: number | null;
+}
+
+export interface ManagedEvent extends EventSummary {
+  attendees: ManagedAttendee[];
+  waitlist: ManagedAttendee[];
+}
+
+export interface UpdateEventResult extends EventSummary {
+  /** How many waitlisted people a capacity increase moved to confirmed. */
+  promotedCount: number;
+}
+
 // Someone moved from the waitlist to confirmed. Carries what a notifier needs;
 // never returned by the HTTP API (it contains the person's email and secret link token).
 export interface PromotedAttendee {

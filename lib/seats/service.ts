@@ -6,20 +6,25 @@ import {
   createEventSchema,
   resendLinkSchema,
   signUpSchema,
+  updateEventSchema,
   type CreateEventInput,
   type SignUpInput,
 } from "./schemas";
 import type {
   Attendee,
   CancelResult,
+  CreatedEvent,
   EventDetail,
   EventSummary,
   LinkRequest,
+  ManagedAttendee,
+  ManagedEvent,
   MyRegistration,
   PromotedAttendee,
   RegistrationStatus,
   SeatsHooks,
   SignUpResult,
+  UpdateEventResult,
 } from "./types";
 
 interface EventRow {
@@ -149,6 +154,14 @@ export function createSeatsService(
     }
   }
 
+  function findEventByManageToken(token: string): EventRow {
+    const row = db
+      .prepare(`${EVENT_WITH_COUNTS} WHERE e.manage_token = ? GROUP BY e.id`)
+      .get(token) as EventRow | undefined;
+    if (!row) throw new AppError("EVENT_NOT_FOUND", "Event not found");
+    return row;
+  }
+
   function toMyRegistration(reg: RegistrationRow): MyRegistration {
     const event = findEvent(reg.event_id);
     return {
@@ -162,7 +175,7 @@ export function createSeatsService(
   }
 
   return {
-    createEvent(input: unknown): EventSummary {
+    createEvent(input: unknown): CreatedEvent {
       const data: CreateEventInput = parse(createEventSchema, input);
       if (new Date(data.startsAt) <= now()) {
         throw new AppError("VALIDATION", "Event must start in the future");
@@ -170,10 +183,68 @@ export function createSeatsService(
       const id = randomUUID();
       // starts_at is normalised so string comparison in SQL (listEvents ordering) matches time order.
       const startsAt = new Date(data.startsAt).toISOString();
+      const manageToken = randomBytes(24).toString("base64url");
       db.prepare(
-        "INSERT INTO events (id, title, starts_at, capacity, created_at) VALUES (?, ?, ?, ?, ?)",
-      ).run(id, data.title, startsAt, data.capacity, now().toISOString());
-      return toSummary(findEvent(id));
+        "INSERT INTO events (id, title, starts_at, capacity, created_at, manage_token) VALUES (?, ?, ?, ?, ?, ?)",
+      ).run(id, data.title, startsAt, data.capacity, now().toISOString(), manageToken);
+      return { ...toSummary(findEvent(id)), manageToken };
+    },
+
+    // Organizer view of the event, located by the secret manage token.
+    getManagedEvent(manageToken: string): ManagedEvent {
+      return db.transaction((): ManagedEvent => {
+        const event = findEventByManageToken(manageToken);
+        const regs = db
+          .prepare(
+            "SELECT name, email, status FROM registrations WHERE event_id = ? ORDER BY id",
+          )
+          .all(event.id) as { name: string; email: string; status: RegistrationStatus }[];
+        const attendees: ManagedAttendee[] = [];
+        const waitlist: ManagedAttendee[] = [];
+        for (const r of regs) {
+          if (r.status === "confirmed") {
+            attendees.push({ name: r.name, email: r.email, waitlistPosition: null });
+          } else {
+            waitlist.push({ name: r.name, email: r.email, waitlistPosition: waitlist.length + 1 });
+          }
+        }
+        return { ...toSummary(event), attendees, waitlist };
+      })();
+    },
+
+    // Raising the capacity immediately moves people off the waitlist (first come first
+    // served); lowering it below the confirmed headcount is refused rather than evicting anyone.
+    updateEvent(manageToken: string, input: unknown): UpdateEventResult {
+      const data = parse(updateEventSchema, input);
+      const { eventId, promoted } = db
+        .transaction(() => {
+          const event = findEventByManageToken(manageToken);
+          const capacity = data.capacity ?? event.capacity;
+          if (capacity < event.confirmed_count) {
+            throw new AppError(
+              "VALIDATION",
+              `Capacity cannot be lower than the ${event.confirmed_count} people already confirmed`,
+            );
+          }
+          if (data.startsAt !== undefined && new Date(data.startsAt) <= now()) {
+            throw new AppError("VALIDATION", "Event must start in the future");
+          }
+          db.prepare(
+            "UPDATE events SET title = ?, starts_at = ?, capacity = ? WHERE id = ?",
+          ).run(
+            data.title ?? event.title,
+            data.startsAt === undefined ? event.starts_at : new Date(data.startsAt).toISOString(),
+            capacity,
+            event.id,
+          );
+          return {
+            eventId: event.id,
+            promoted: promoteFromWaitlist(event.id, capacity - event.confirmed_count),
+          };
+        })
+        .immediate();
+      notifyPromoted(promoted);
+      return { ...toSummary(findEvent(eventId)), promotedCount: promoted.length };
     },
 
     // Upcoming events first (soonest on top), then past ones (most recent first).

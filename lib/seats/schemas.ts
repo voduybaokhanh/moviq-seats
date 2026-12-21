@@ -13,6 +13,11 @@ export const createEventSchema = z.object({
     .max(10_000),
 });
 
+// Any subset of the creation fields, but at least one.
+export const updateEventSchema = createEventSchema
+  .partial()
+  .refine((o) => Object.values(o).some((v) => v !== undefined), "Nothing to update");
+
 // Lower-cased so the (event, email) uniqueness is case-insensitive.
 const emailSchema = z
   .email()
@@ -26,5 +31,6 @@ export const signUpSchema = z.object({
 
 export const resendLinkSchema = z.object({ email: emailSchema });
 
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;

@@ -8,6 +8,7 @@ import { GET as getEvent } from "../app/api/events/[id]/route";
 import { POST as signUp } from "../app/api/events/[id]/registrations/route";
 import { POST as resendLink } from "../app/api/events/[id]/resend-link/route";
 import { DELETE as cancel } from "../app/api/registrations/[token]/route";
+import { GET as getManaged, PATCH as patchManaged } from "../app/api/manage/[token]/route";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -127,6 +128,29 @@ describe("API contract", () => {
     expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
     const other = await signUp(json({ name: "Z", email: "z@x.co" }, "198.51.100.1"), ctx({ id }));
     expect(other.status).toBe(201);
+  });
+
+  it("lets the organizer read emails and edit through the manage token, which is returned only at creation", async () => {
+    const created = await createEvent(
+      json({ title: "Org", startsAt: new Date(Date.now() + 86_400_000).toISOString(), capacity: 1 }),
+    );
+    const { id, manageToken } = (await body(created)).data as unknown as { id: string; manageToken: string };
+    await signUp(json({ name: "A", email: "attendee@x.co" }), ctx({ id }));
+
+    const publicView = JSON.stringify(await body(await getEvent(new Request("http://test"), ctx({ id }))));
+    expect(publicView).not.toContain("attendee@x.co");
+    expect(publicView).not.toContain(manageToken);
+
+    const managed = await body(await getManaged(new Request("http://test"), ctx({ token: manageToken })));
+    expect(JSON.stringify(managed)).toContain("attendee@x.co");
+
+    const patch = new Request("http://test", { method: "PATCH", body: JSON.stringify({ title: "Org v2" }) });
+    const patched = await patchManaged(patch, ctx({ token: manageToken }));
+    expect(patched.status).toBe(200);
+    expect((await body(patched)).data).toMatchObject({ title: "Org v2", promotedCount: 0 });
+
+    const wrong = await getManaged(new Request("http://test"), ctx({ token: "wrong" }));
+    expect(wrong.status).toBe(404);
   });
 
   it("rejects a body that is not valid JSON with 400", async () => {
