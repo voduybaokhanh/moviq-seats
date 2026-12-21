@@ -29,11 +29,27 @@ const MIGRATIONS: string[] = [
 
   CREATE INDEX idx_registrations_event_status ON registrations (event_id, status, id);
   `,
+  `
+  -- Secret that lets an organizer edit or delete their event. Existing rows get one
+  -- generated here so every event stays manageable.
+  ALTER TABLE events ADD COLUMN manage_token TEXT;
+  UPDATE events SET manage_token = lower(hex(randomblob(24)));
+  CREATE UNIQUE INDEX idx_events_manage_token ON events (manage_token);
+
+  -- Fixed-window request counters (see lib/rate-limit.ts).
+  CREATE TABLE rate_limits (
+    key          TEXT NOT NULL,
+    window_start INTEGER NOT NULL,
+    count        INTEGER NOT NULL,
+    PRIMARY KEY (key, window_start)
+  );
+  `,
 ];
 
-export function migrate(db: Db): void {
+// `target` lets tests build an older schema and then upgrade it.
+export function migrate(db: Db, target: number = MIGRATIONS.length): void {
   const applied = db.pragma("user_version", { simple: true }) as number;
-  for (let v = applied; v < MIGRATIONS.length; v++) {
+  for (let v = applied; v < target; v++) {
     db.transaction(() => {
       db.exec(MIGRATIONS[v]);
       db.pragma(`user_version = ${v + 1}`);
