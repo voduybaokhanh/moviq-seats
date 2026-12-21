@@ -40,6 +40,7 @@ export default async function ManageEventPage({ params }: PageProps<"/manage/[to
           {event.attendees.map((a) => (
             <li key={a.email}>
               {a.name} <span className="muted">{a.email}</span>
+              {!a.emailVerified && <span className="badge badge-warn"> unconfirmed</span>}
             </li>
           ))}
         </ul>
@@ -53,6 +54,7 @@ export default async function ManageEventPage({ params }: PageProps<"/manage/[to
           {event.waitlist.map((a) => (
             <li key={a.email}>
               {a.waitlistPosition}. {a.name} <span className="muted">{a.email}</span>
+              {!a.emailVerified && <span className="badge badge-warn"> unconfirmed</span>}
             </li>
           ))}
         </ol>

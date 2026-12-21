@@ -59,6 +59,7 @@ export interface CreatedEvent extends EventSummary {
 export interface ManagedAttendee {
   name: string;
   email: string;
+  emailVerified: boolean;
   waitlistPosition: number | null;
 }
 

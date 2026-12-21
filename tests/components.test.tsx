@@ -15,6 +15,7 @@ import { CreateEventForm } from "../components/CreateEventForm";
 import { EditEventForm } from "../components/EditEventForm";
 import { EmailRequestForm } from "../components/EmailRequestForm";
 import { LocalTime } from "../components/LocalTime";
+import { VerifyEmailButton } from "../components/VerifyEmailButton";
 
 const fetchMock = vi.fn();
 const reply = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200 });
@@ -119,7 +120,7 @@ describe("EditEventForm", () => {
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(lastCall()).toEqual({ url: "/api/manage/mgr", method: "PATCH", body: { capacity: 8 } });
     expect((await screen.findByRole("status")).textContent).toBe(
-      "Saved. 2 people were moved off the waitlist and emailed.",
+      "Saved. 2 people were moved off the waitlist (those with a confirmed email were notified).",
     );
   });
 
@@ -173,6 +174,30 @@ describe("CreateEventForm", () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(lastCall().body).toMatchObject({ organizerEmail: "boss@example.com" });
+  });
+});
+
+describe("VerifyEmailButton", () => {
+  it("confirms with a POST to the spot's verify endpoint and refreshes the page", async () => {
+    fetchMock.mockResolvedValue(reply({ emailVerified: true }));
+    const user = userEvent.setup();
+    render(<VerifyEmailButton token="tok" />);
+
+    await user.click(screen.getByRole("button", { name: "Confirm my email" }));
+
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(lastCall()).toMatchObject({ url: "/api/registrations/tok/verify", method: "POST" });
+  });
+
+  it("shows the server's message and does not refresh when confirming fails", async () => {
+    fetchMock.mockResolvedValue(fail("REGISTRATION_NOT_FOUND", "Registration not found", 404));
+    const user = userEvent.setup();
+    render(<VerifyEmailButton token="tok" />);
+
+    await user.click(screen.getByRole("button", { name: "Confirm my email" }));
+
+    expect(await screen.findByText("Registration not found")).toBeTruthy();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 });
 

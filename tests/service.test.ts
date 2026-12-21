@@ -282,6 +282,9 @@ describe("organizer: view and edit", () => {
     expect(a.manageToken).not.toBe(b.manageToken);
     const managed = svc.getManagedEvent(a.manageToken);
     expect(managed.attendees.map((x) => x.email)).toEqual(["p1@example.com"]);
+    expect(managed.attendees[0].emailVerified).toBe(false); // nobody confirmed yet
+    svc.verifyEmail(svc.signUp(b.id, person(9)).cancelToken);
+    expect(svc.getManagedEvent(b.manageToken).attendees[0].emailVerified).toBe(true);
     expect(managed.waitlist.map((x) => [x.email, x.waitlistPosition])).toEqual([["p2@example.com", 1]]);
   });
 

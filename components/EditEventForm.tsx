@@ -53,7 +53,7 @@ export function EditEventForm({ token, title, startsAt, capacity }: Props) {
       const result = await api<UpdateEventResult>(`/api/manage/${token}`, { method: "PATCH", body });
       setMessage(
         result.promotedCount > 0
-          ? `Saved. ${result.promotedCount} ${result.promotedCount === 1 ? "person was" : "people were"} moved off the waitlist and emailed.`
+          ? `Saved. ${result.promotedCount} ${result.promotedCount === 1 ? "person was" : "people were"} moved off the waitlist (those with a confirmed email were notified).`
           : "Saved.",
       );
       router.refresh();

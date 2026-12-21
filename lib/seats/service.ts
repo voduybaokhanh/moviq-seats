@@ -254,16 +254,22 @@ export function createSeatsService(
         const event = findEventByManageToken(manageToken);
         const regs = db
           .prepare(
-            "SELECT name, email, status FROM registrations WHERE event_id = ? ORDER BY id",
+            "SELECT name, email, status, email_verified_at FROM registrations WHERE event_id = ? ORDER BY id",
           )
-          .all(event.id) as { name: string; email: string; status: RegistrationStatus }[];
+          .all(event.id) as {
+          name: string;
+          email: string;
+          status: RegistrationStatus;
+          email_verified_at: string | null;
+        }[];
         const attendees: ManagedAttendee[] = [];
         const waitlist: ManagedAttendee[] = [];
         for (const r of regs) {
+          const who = { name: r.name, email: r.email, emailVerified: r.email_verified_at !== null };
           if (r.status === "confirmed") {
-            attendees.push({ name: r.name, email: r.email, waitlistPosition: null });
+            attendees.push({ ...who, waitlistPosition: null });
           } else {
-            waitlist.push({ name: r.name, email: r.email, waitlistPosition: waitlist.length + 1 });
+            waitlist.push({ ...who, waitlistPosition: waitlist.length + 1 });
           }
         }
         return { ...toSummary(event), attendees, waitlist };
