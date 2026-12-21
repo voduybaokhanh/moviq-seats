@@ -14,7 +14,11 @@ export function useSubmit() {
     try {
       await action();
     } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : "Something went wrong. Please try again.");
+      setError(
+        e instanceof ApiClientError
+          ? e.message
+          : "Something went wrong. Please try again.",
+      );
     } finally {
       setPending(false);
     }

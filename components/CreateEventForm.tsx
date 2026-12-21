@@ -38,7 +38,15 @@ export function CreateEventForm() {
       </div>
       <div className="field">
         <label htmlFor="capacity">Capacity</label>
-        <input id="capacity" name="capacity" type="number" min={1} max={10000} step={1} required />
+        <input
+          id="capacity"
+          name="capacity"
+          type="number"
+          min={1}
+          max={10000}
+          step={1}
+          required
+        />
       </div>
       {error && (
         <p role="alert" className="error">

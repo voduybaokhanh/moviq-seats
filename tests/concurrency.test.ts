@@ -29,15 +29,26 @@ it("never over-books when many processes sign up for the last seats at once", as
 
   const results = await Promise.all(
     Array.from({ length: 10 }, (_, i) =>
-      run(process.execPath, ["--import", "tsx", WORKER, file, event.id, String(i)]),
+      run(process.execPath, [
+        "--import",
+        "tsx",
+        WORKER,
+        file,
+        event.id,
+        String(i),
+      ]),
     ),
   );
 
-  const statuses = results.map((r) => (JSON.parse(r.stdout) as { status: string }).status);
+  const statuses = results.map(
+    (r) => (JSON.parse(r.stdout) as { status: string }).status,
+  );
   expect(statuses.filter((s) => s === "confirmed")).toHaveLength(3);
   expect(statuses.filter((s) => s === "waitlisted")).toHaveLength(7);
 
   const after = createSeatsService(openDb(file)).getEvent(event.id);
   expect(after.attendees).toHaveLength(3);
-  expect(after.waitlist.map((w) => w.waitlistPosition)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  expect(after.waitlist.map((w) => w.waitlistPosition)).toEqual([
+    1, 2, 3, 4, 5, 6, 7,
+  ]);
 }, 60_000);

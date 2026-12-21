@@ -24,7 +24,9 @@ export default function Home() {
                   <LocalTime iso={event.startsAt} />
                 </span>
               </span>
-              <span className={`badge ${event.seatsLeft > 0 ? "badge-ok" : "badge-warn"}`}>
+              <span
+                className={`badge ${event.seatsLeft > 0 ? "badge-ok" : "badge-warn"}`}
+              >
                 {event.seatsLeft > 0
                   ? `${event.seatsLeft} of ${event.capacity} seats left`
                   : `Full · ${event.waitlistCount} waiting`}

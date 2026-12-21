@@ -13,7 +13,10 @@ export function orNotFound<T>(load: () => T): T {
   try {
     return load();
   } catch (e) {
-    if (e instanceof AppError && (e.code === "EVENT_NOT_FOUND" || e.code === "REGISTRATION_NOT_FOUND")) {
+    if (
+      e instanceof AppError &&
+      (e.code === "EVENT_NOT_FOUND" || e.code === "REGISTRATION_NOT_FOUND")
+    ) {
       notFound();
     }
     throw e;

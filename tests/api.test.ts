@@ -15,8 +15,12 @@ import { handle, ok } from "../lib/http";
 import { createSeatsService } from "../lib/seats/service";
 
 const json = (body: unknown) =>
-  new Request("http://test/api", { method: "POST", body: JSON.stringify(body) });
-const ctx = (params: Record<string, string>) => ({ params: Promise.resolve(params) }) as never;
+  new Request("http://test/api", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+const ctx = (params: Record<string, string>) =>
+  ({ params: Promise.resolve(params) }) as never;
 interface Payload {
   data?: { id: string } & Record<string, unknown>;
   error?: { code: string; message: string };
@@ -25,7 +29,11 @@ const body = async (res: Response) => (await res.json()) as Payload;
 
 async function newEvent(capacity = 1) {
   const res = await createEvent(
-    json({ title: "API", startsAt: new Date(Date.now() + 86_400_000).toISOString(), capacity }),
+    json({
+      title: "API",
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      capacity,
+    }),
   );
   return (await body(res)).data!.id;
 }
@@ -33,23 +41,51 @@ async function newEvent(capacity = 1) {
 describe("API contract", () => {
   it("wraps success in { data } with 201 on create", async () => {
     const res = await createEvent(
-      json({ title: "T", startsAt: new Date(Date.now() + 86_400_000).toISOString(), capacity: 2 }),
+      json({
+        title: "T",
+        startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        capacity: 2,
+      }),
     );
     expect(res.status).toBe(201);
-    expect((await body(res)).data).toMatchObject({ title: "T", capacity: 2, seatsLeft: 2 });
+    expect((await body(res)).data).toMatchObject({
+      title: "T",
+      capacity: 2,
+      seatsLeft: 2,
+    });
   });
 
   it("maps each failure to its status and the { error: { code, message } } shape", async () => {
     const id = await newEvent();
-    const okSignUp = () => signUp(json({ name: "A", email: "a@x.co" }), ctx({ id }));
+    const okSignUp = () =>
+      signUp(json({ name: "A", email: "a@x.co" }), ctx({ id }));
     await okSignUp();
 
     const cases: [Response, number, string][] = [
       [await okSignUp(), 409, "ALREADY_REGISTERED"],
-      [await signUp(json({ name: "", email: "bad" }), ctx({ id })), 400, "VALIDATION"],
-      [await signUp(json({ name: "A", email: "a@x.co" }), ctx({ id: "missing" })), 404, "EVENT_NOT_FOUND"],
-      [await getEvent(new Request("http://test"), ctx({ id: "missing" })), 404, "EVENT_NOT_FOUND"],
-      [await cancel(new Request("http://test"), ctx({ token: "nope" })), 404, "REGISTRATION_NOT_FOUND"],
+      [
+        await signUp(json({ name: "", email: "bad" }), ctx({ id })),
+        400,
+        "VALIDATION",
+      ],
+      [
+        await signUp(
+          json({ name: "A", email: "a@x.co" }),
+          ctx({ id: "missing" }),
+        ),
+        404,
+        "EVENT_NOT_FOUND",
+      ],
+      [
+        await getEvent(new Request("http://test"), ctx({ id: "missing" })),
+        404,
+        "EVENT_NOT_FOUND",
+      ],
+      [
+        await cancel(new Request("http://test"), ctx({ token: "nope" })),
+        404,
+        "REGISTRATION_NOT_FOUND",
+      ],
     ];
     for (const [res, status, code] of cases) {
       expect(res.status).toBe(status);
@@ -61,7 +97,9 @@ describe("API contract", () => {
   });
 
   it("rejects a body that is not valid JSON with 400", async () => {
-    const res = await createEvent(new Request("http://test/api", { method: "POST", body: "{oops" }));
+    const res = await createEvent(
+      new Request("http://test/api", { method: "POST", body: "{oops" }),
+    );
     expect(res.status).toBe(400);
     expect((await body(res)).error?.code).toBe("VALIDATION");
   });
@@ -81,7 +119,10 @@ describe("API contract", () => {
     holder.exec("BEGIN IMMEDIATE"); // holds the write lock
 
     const res = await handle(() => {
-      createSeatsService(waiter).signUp(event.id, { name: "A", email: "a@x.co" });
+      createSeatsService(waiter).signUp(event.id, {
+        name: "A",
+        email: "a@x.co",
+      });
       return ok(null);
     });
 

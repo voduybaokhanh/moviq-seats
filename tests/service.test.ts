@@ -14,7 +14,10 @@ beforeEach(() => {
   svc = createSeatsService(db, () => NOW);
 });
 
-const person = (n: number) => ({ name: `Person ${n}`, email: `p${n}@example.com` });
+const person = (n: number) => ({
+  name: `Person ${n}`,
+  email: `p${n}@example.com`,
+});
 
 function newEvent(capacity: number) {
   return svc.createEvent({ title: "Meetup", startsAt: STARTS, capacity });
@@ -60,26 +63,40 @@ describe("sign up", () => {
   it("treats the same email as a duplicate regardless of case", () => {
     const ev = newEvent(5);
     svc.signUp(ev.id, { name: "A", email: "Dup@Example.com" });
-    expectAppError(() => svc.signUp(ev.id, { name: "B", email: "dup@example.COM" }), "ALREADY_REGISTERED");
+    expectAppError(
+      () => svc.signUp(ev.id, { name: "B", email: "dup@example.COM" }),
+      "ALREADY_REGISTERED",
+    );
   });
 
   it("rejects bad input and unknown events", () => {
     const ev = newEvent(1);
-    expectAppError(() => svc.signUp(ev.id, { name: "  ", email: "a@b.co" }), "VALIDATION");
-    expectAppError(() => svc.signUp(ev.id, { name: "A", email: "not-an-email" }), "VALIDATION");
+    expectAppError(
+      () => svc.signUp(ev.id, { name: "  ", email: "a@b.co" }),
+      "VALIDATION",
+    );
+    expectAppError(
+      () => svc.signUp(ev.id, { name: "A", email: "not-an-email" }),
+      "VALIDATION",
+    );
     expectAppError(() => svc.signUp("missing", person(1)), "EVENT_NOT_FOUND");
   });
 
   it("closes sign-ups once the event has started", () => {
     const ev = newEvent(5);
-    const late = createSeatsService(db, () => new Date("2027-02-01T18:00:00.000Z"));
+    const late = createSeatsService(
+      db,
+      () => new Date("2027-02-01T18:00:00.000Z"),
+    );
     expectAppError(() => late.signUp(ev.id, person(1)), "EVENT_STARTED");
   });
 
   it("never exposes email or cancel token in the public event view", () => {
     const ev = newEvent(1);
     svc.signUp(ev.id, person(1));
-    expect(JSON.stringify(svc.getEvent(ev.id))).not.toMatch(/example\.com|cancel/i);
+    expect(JSON.stringify(svc.getEvent(ev.id))).not.toMatch(
+      /example\.com|cancel/i,
+    );
   });
 });
 
@@ -96,7 +113,9 @@ describe("cancel", () => {
     expect(svc.getRegistration(b.cancelToken).status).toBe("confirmed");
     const detail = svc.getEvent(ev.id);
     expect(detail.attendees.map((x) => x.name)).toEqual(["Person 2"]);
-    expect(detail.waitlist.map((x) => [x.name, x.waitlistPosition])).toEqual([["Person 3", 1]]);
+    expect(detail.waitlist.map((x) => [x.name, x.waitlistPosition])).toEqual([
+      ["Person 3", 1],
+    ]);
   });
 
   it("promotes in sign-up order even after a waitlisted person leaves", () => {
@@ -148,14 +167,18 @@ describe("cancel", () => {
 
 describe("list events", () => {
   it("lists upcoming events soonest first, then past events most recent first", () => {
-    const at = (iso: string) => svc.createEvent({ title: iso, startsAt: iso, capacity: 1 }).title;
+    const at = (iso: string) =>
+      svc.createEvent({ title: iso, startsAt: iso, capacity: 1 }).title;
     at("2027-03-01T00:00:00.000Z");
     at("2027-01-10T00:00:00.000Z");
     at("2027-02-01T00:00:00Z"); // no milliseconds: must still sort by real time
     at("2027-01-02T00:00:00.000Z");
 
     // Four weeks later, the first two events are in the past.
-    const later = createSeatsService(db, () => new Date("2027-01-20T00:00:00.000Z"));
+    const later = createSeatsService(
+      db,
+      () => new Date("2027-01-20T00:00:00.000Z"),
+    );
     expect(later.listEvents().map((e) => e.startsAt)).toEqual([
       "2027-02-01T00:00:00.000Z",
       "2027-03-01T00:00:00.000Z",
@@ -167,9 +190,26 @@ describe("list events", () => {
 
 describe("create event", () => {
   it("rejects past dates, zero capacity and empty titles", () => {
-    expectAppError(() => svc.createEvent({ title: "x", startsAt: "2026-12-31T00:00:00.000Z", capacity: 1 }), "VALIDATION");
-    expectAppError(() => svc.createEvent({ title: "x", startsAt: STARTS, capacity: 0 }), "VALIDATION");
-    expectAppError(() => svc.createEvent({ title: " ", startsAt: STARTS, capacity: 1 }), "VALIDATION");
-    expectAppError(() => svc.createEvent({ title: "x", startsAt: "tomorrow", capacity: 1 }), "VALIDATION");
+    expectAppError(
+      () =>
+        svc.createEvent({
+          title: "x",
+          startsAt: "2026-12-31T00:00:00.000Z",
+          capacity: 1,
+        }),
+      "VALIDATION",
+    );
+    expectAppError(
+      () => svc.createEvent({ title: "x", startsAt: STARTS, capacity: 0 }),
+      "VALIDATION",
+    );
+    expectAppError(
+      () => svc.createEvent({ title: " ", startsAt: STARTS, capacity: 1 }),
+      "VALIDATION",
+    );
+    expectAppError(
+      () => svc.createEvent({ title: "x", startsAt: "tomorrow", capacity: 1 }),
+      "VALIDATION",
+    );
   });
 });

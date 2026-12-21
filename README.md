@@ -43,12 +43,12 @@ Layers: route handlers (`app/api`) validate and delegate to `lib/seats/service.t
 
 API (all responses are `{ data }` or `{ error: { code, message } }`):
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET / POST | `/api/events` | list / create |
-| GET | `/api/events/:id` | event, attendees, waitlist |
-| POST | `/api/events/:id/registrations` | sign up, returns `cancelToken` |
-| GET / DELETE | `/api/registrations/:token` | my status / cancel |
+| Method       | Path                            | Purpose                        |
+| ------------ | ------------------------------- | ------------------------------ |
+| GET / POST   | `/api/events`                   | list / create                  |
+| GET          | `/api/events/:id`               | event, attendees, waitlist     |
+| POST         | `/api/events/:id/registrations` | sign up, returns `cancelToken` |
+| GET / DELETE | `/api/registrations/:token`     | my status / cancel             |
 
 ## Assumptions
 

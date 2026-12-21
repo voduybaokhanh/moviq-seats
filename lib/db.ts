@@ -42,7 +42,8 @@ export function migrate(db: Db): void {
 }
 
 export function openDb(file: string): Db {
-  if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (file !== ":memory:")
+    fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new Database(file);
   db.pragma("foreign_keys = ON");
   // Wait for a competing writer instead of failing immediately.
@@ -57,7 +58,8 @@ const globalForDb = globalThis as unknown as { seatsDb?: Db };
 
 export function getDb(): Db {
   if (!globalForDb.seatsDb) {
-    const file = process.env.SEATS_DB_PATH ?? path.join(process.cwd(), "data", "seats.db");
+    const file =
+      process.env.SEATS_DB_PATH ?? path.join(process.cwd(), "data", "seats.db");
     globalForDb.seatsDb = openDb(file);
   }
   return globalForDb.seatsDb;

@@ -8,5 +8,7 @@ export function GET() {
 }
 
 export function POST(request: Request) {
-  return handle(async () => ok(seats().createEvent(await readJson(request)), 201));
+  return handle(async () =>
+    ok(seats().createEvent(await readJson(request)), 201),
+  );
 }

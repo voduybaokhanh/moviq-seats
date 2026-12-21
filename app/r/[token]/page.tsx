@@ -23,13 +23,20 @@ export default async function MySpotPage({ params }: PageProps<"/r/[token]">) {
           {reg.status === "confirmed" ? (
             <strong className="badge badge-ok">You&apos;re confirmed</strong>
           ) : (
-            <strong className="badge badge-warn">Waitlist position {reg.waitlistPosition}</strong>
+            <strong className="badge badge-warn">
+              Waitlist position {reg.waitlistPosition}
+            </strong>
           )}
         </p>
         {reg.status === "waitlisted" && (
-          <p className="muted">If a seat frees up you are promoted automatically. Reload this page to check.</p>
+          <p className="muted">
+            If a seat frees up you are promoted automatically. Reload this page
+            to check.
+          </p>
         )}
-        <p className="muted">Bookmark this page: it is the only way to cancel your spot.</p>
+        <p className="muted">
+          Bookmark this page: it is the only way to cancel your spot.
+        </p>
         <CancelButton token={token} eventId={reg.eventId} />
       </div>
 

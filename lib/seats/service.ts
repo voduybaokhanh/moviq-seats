@@ -58,7 +58,10 @@ function toSummary(row: EventRow): EventSummary {
 function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   const result = schema.safeParse(input);
   if (!result.success) {
-    throw new AppError("VALIDATION", result.error.issues.map((i) => i.message).join("; "));
+    throw new AppError(
+      "VALIDATION",
+      result.error.issues.map((i) => i.message).join("; "),
+    );
   }
   return result.data;
 }
@@ -66,9 +69,9 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
 // `now` is injected so tests do not depend on the wall clock.
 export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
   function findEvent(id: string): EventRow {
-    const row = db.prepare(`${EVENT_WITH_COUNTS} WHERE e.id = ? GROUP BY e.id`).get(id) as
-      | EventRow
-      | undefined;
+    const row = db
+      .prepare(`${EVENT_WITH_COUNTS} WHERE e.id = ? GROUP BY e.id`)
+      .get(id) as EventRow | undefined;
     if (!row) throw new AppError("EVENT_NOT_FOUND", "Event not found");
     return row;
   }
@@ -85,9 +88,12 @@ export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
 
   function findRegistrationByToken(token: string): RegistrationRow {
     const reg = db
-      .prepare("SELECT id, event_id, name, status, cancel_token FROM registrations WHERE cancel_token = ?")
+      .prepare(
+        "SELECT id, event_id, name, status, cancel_token FROM registrations WHERE cancel_token = ?",
+      )
       .get(token) as RegistrationRow | undefined;
-    if (!reg) throw new AppError("REGISTRATION_NOT_FOUND", "Registration not found");
+    if (!reg)
+      throw new AppError("REGISTRATION_NOT_FOUND", "Registration not found");
     return reg;
   }
 
@@ -137,13 +143,20 @@ export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
       return db.transaction((): EventDetail => {
         const summary = toSummary(findEvent(id));
         const regs = db
-          .prepare("SELECT id, name, status FROM registrations WHERE event_id = ? ORDER BY id")
+          .prepare(
+            "SELECT id, name, status FROM registrations WHERE event_id = ? ORDER BY id",
+          )
           .all(id) as Pick<RegistrationRow, "id" | "name" | "status">[];
         const attendees: Attendee[] = [];
         const waitlist: Attendee[] = [];
         for (const r of regs) {
-          if (r.status === "confirmed") attendees.push({ name: r.name, waitlistPosition: null });
-          else waitlist.push({ name: r.name, waitlistPosition: waitlist.length + 1 });
+          if (r.status === "confirmed")
+            attendees.push({ name: r.name, waitlistPosition: null });
+          else
+            waitlist.push({
+              name: r.name,
+              waitlistPosition: waitlist.length + 1,
+            });
         }
         return { ...summary, attendees, waitlist };
       })();
@@ -153,34 +166,51 @@ export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
     // sign-ups for the last seat cannot both read "1 seat left".
     signUp(eventId: string, input: unknown): SignUpResult {
       const data: SignUpInput = parse(signUpSchema, input);
-      return db.transaction((): SignUpResult => {
-        const event = findEvent(eventId);
-        if (new Date(event.starts_at) <= now()) {
-          throw new AppError("EVENT_STARTED", "Sign-ups are closed: the event has already started");
-        }
-        const existing = db
-          .prepare("SELECT 1 FROM registrations WHERE event_id = ? AND email = ?")
-          .get(eventId, data.email);
-        if (existing) {
-          throw new AppError("ALREADY_REGISTERED", "This email is already registered for the event");
-        }
-        const status: RegistrationStatus =
-          event.confirmed_count < event.capacity ? "confirmed" : "waitlisted";
-        const cancelToken = randomBytes(24).toString("base64url");
-        const info = db
-          .prepare(
-            "INSERT INTO registrations (event_id, name, email, status, cancel_token, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-          )
-          .run(eventId, data.name, data.email, status, cancelToken, now().toISOString());
-        const reg: RegistrationRow = {
-          id: Number(info.lastInsertRowid),
-          event_id: eventId,
-          name: data.name,
-          status,
-          cancel_token: cancelToken,
-        };
-        return { ...toMyRegistration(reg), cancelToken };
-      }).immediate();
+      return db
+        .transaction((): SignUpResult => {
+          const event = findEvent(eventId);
+          if (new Date(event.starts_at) <= now()) {
+            throw new AppError(
+              "EVENT_STARTED",
+              "Sign-ups are closed: the event has already started",
+            );
+          }
+          const existing = db
+            .prepare(
+              "SELECT 1 FROM registrations WHERE event_id = ? AND email = ?",
+            )
+            .get(eventId, data.email);
+          if (existing) {
+            throw new AppError(
+              "ALREADY_REGISTERED",
+              "This email is already registered for the event",
+            );
+          }
+          const status: RegistrationStatus =
+            event.confirmed_count < event.capacity ? "confirmed" : "waitlisted";
+          const cancelToken = randomBytes(24).toString("base64url");
+          const info = db
+            .prepare(
+              "INSERT INTO registrations (event_id, name, email, status, cancel_token, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            )
+            .run(
+              eventId,
+              data.name,
+              data.email,
+              status,
+              cancelToken,
+              now().toISOString(),
+            );
+          const reg: RegistrationRow = {
+            id: Number(info.lastInsertRowid),
+            event_id: eventId,
+            name: data.name,
+            status,
+            cancel_token: cancelToken,
+          };
+          return { ...toMyRegistration(reg), cancelToken };
+        })
+        .immediate();
     },
 
     getRegistration(token: string): MyRegistration {
@@ -190,20 +220,24 @@ export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
     // Delete + promote happen in one transaction, so a seat is never freed
     // without the first waitlisted person taking it.
     cancel(token: string): CancelResult {
-      return db.transaction((): CancelResult => {
-        const reg = findRegistrationByToken(token);
-        db.prepare("DELETE FROM registrations WHERE id = ?").run(reg.id);
-        if (reg.status !== "confirmed") return { promotedName: null };
+      return db
+        .transaction((): CancelResult => {
+          const reg = findRegistrationByToken(token);
+          db.prepare("DELETE FROM registrations WHERE id = ?").run(reg.id);
+          if (reg.status !== "confirmed") return { promotedName: null };
 
-        const next = db
-          .prepare(
-            "SELECT id, name FROM registrations WHERE event_id = ? AND status = 'waitlisted' ORDER BY id LIMIT 1",
-          )
-          .get(reg.event_id) as { id: number; name: string } | undefined;
-        if (!next) return { promotedName: null };
-        db.prepare("UPDATE registrations SET status = 'confirmed' WHERE id = ?").run(next.id);
-        return { promotedName: next.name };
-      }).immediate();
+          const next = db
+            .prepare(
+              "SELECT id, name FROM registrations WHERE event_id = ? AND status = 'waitlisted' ORDER BY id LIMIT 1",
+            )
+            .get(reg.event_id) as { id: number; name: string } | undefined;
+          if (!next) return { promotedName: null };
+          db.prepare(
+            "UPDATE registrations SET status = 'confirmed' WHERE id = ?",
+          ).run(next.id);
+          return { promotedName: next.name };
+        })
+        .immediate();
     },
   };
 }

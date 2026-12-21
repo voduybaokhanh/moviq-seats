@@ -50,7 +50,9 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
 
       <h2>{isFull ? "Join the waitlist" : "Sign up"}</h2>
       {hasStarted ? (
-        <p className="muted">Sign-ups are closed: this event has already started.</p>
+        <p className="muted">
+          Sign-ups are closed: this event has already started.
+        </p>
       ) : (
         <SignupForm eventId={event.id} isFull={isFull} />
       )}
