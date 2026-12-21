@@ -17,11 +17,19 @@ export const RULES = {
   resendManageLinkPerEmail: { name: "resend-manage-link-email", limit: 3, windowSeconds: 3600 },
 } satisfies Record<string, Rule>;
 
-// First hop of X-Forwarded-For. Only trustworthy behind a reverse proxy that sets or
-// overwrites the header: a client talking to the app directly can forge it.
-export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
+// X-Forwarded-For is client-controlled until a proxy we operate appends to it. Each trusted
+// proxy adds the address it saw on the right, so with TRUSTED_PROXY_HOPS=n the real client
+// is the nth entry from the right; anything to its left may be forged and is ignored.
+// With the default (0) the header is not trusted at all and every client shares one bucket:
+// strict, but a forged header can never dodge a limit.
+export function clientIp(request: Request, env: Record<string, string | undefined> = process.env): string {
+  const hops = Number.parseInt(env.TRUSTED_PROXY_HOPS ?? "0", 10);
+  if (!Number.isInteger(hops) || hops < 1) return "unknown";
+  const chain = (request.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((hop) => hop.trim())
+    .filter(Boolean);
+  return chain[chain.length - hops] ?? "unknown";
 }
 
 // Fixed-window counter stored in SQLite, so every process sharing the DB shares the limit.

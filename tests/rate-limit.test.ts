@@ -69,11 +69,23 @@ describe("rate limiter", () => {
 });
 
 describe("clientIp", () => {
-  const req = (headers: Record<string, string>) => new Request("http://t", { headers });
+  const req = (xff?: string) => new Request("http://t", { headers: xff ? { "x-forwarded-for": xff } : {} });
 
-  it("uses the first X-Forwarded-For hop, then X-Real-IP, then 'unknown'", () => {
-    expect(clientIp(req({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" }))).toBe("1.2.3.4");
-    expect(clientIp(req({ "x-real-ip": "5.6.7.8" }))).toBe("5.6.7.8");
-    expect(clientIp(req({}))).toBe("unknown");
+  it("ignores the header unless a trusted proxy is configured, so a forged header changes nothing", () => {
+    expect(clientIp(req("9.9.9.9"), {})).toBe("unknown");
+    expect(clientIp(req("9.9.9.9"), { TRUSTED_PROXY_HOPS: "0" })).toBe("unknown");
+  });
+
+  it("takes the entry the nth trusted proxy appended, counting from the right", () => {
+    const chain = "6.6.6.6, 1.2.3.4, 10.0.0.1"; // 6.6.6.6 was forged by the client
+    expect(clientIp(req(chain), { TRUSTED_PROXY_HOPS: "1" })).toBe("10.0.0.1");
+    expect(clientIp(req(chain), { TRUSTED_PROXY_HOPS: "2" })).toBe("1.2.3.4");
+  });
+
+  it("falls back to the shared bucket on a missing header, too few hops or a bad setting", () => {
+    expect(clientIp(req(), { TRUSTED_PROXY_HOPS: "1" })).toBe("unknown");
+    expect(clientIp(req("1.2.3.4"), { TRUSTED_PROXY_HOPS: "2" })).toBe("unknown");
+    expect(clientIp(req("1.2.3.4"), { TRUSTED_PROXY_HOPS: "abc" })).toBe("unknown");
+    expect(clientIp(req("1.2.3.4"), { TRUSTED_PROXY_HOPS: "-1" })).toBe("unknown");
   });
 });

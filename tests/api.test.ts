@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 // getDb() reads this lazily on first use, so setting it before any handler runs is enough.
 process.env.SEATS_DB_PATH = ":memory:";
+// The tests give each request its own X-Forwarded-For; this says that header is trustworthy.
+process.env.TRUSTED_PROXY_HOPS = "1";
 
 import { GET as listEvents, POST as createEvent } from "../app/api/events/route";
 import { GET as getEvent } from "../app/api/events/[id]/route";
