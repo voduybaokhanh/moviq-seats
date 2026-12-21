@@ -83,6 +83,14 @@ export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
     return ahead + 1;
   }
 
+  function findRegistrationByToken(token: string): RegistrationRow {
+    const reg = db
+      .prepare("SELECT id, event_id, name, status, cancel_token FROM registrations WHERE cancel_token = ?")
+      .get(token) as RegistrationRow | undefined;
+    if (!reg) throw new AppError("REGISTRATION_NOT_FOUND", "Registration not found");
+    return reg;
+  }
+
   function toMyRegistration(reg: RegistrationRow): MyRegistration {
     const event = findEvent(reg.event_id);
     return {
@@ -162,21 +170,14 @@ export function createSeatsService(db: Db, now: () => Date = () => new Date()) {
     },
 
     getRegistration(token: string): MyRegistration {
-      const reg = db
-        .prepare("SELECT id, event_id, name, status, cancel_token FROM registrations WHERE cancel_token = ?")
-        .get(token) as RegistrationRow | undefined;
-      if (!reg) throw new AppError("REGISTRATION_NOT_FOUND", "Registration not found");
-      return toMyRegistration(reg);
+      return toMyRegistration(findRegistrationByToken(token));
     },
 
     // Delete + promote happen in one transaction, so a seat is never freed
     // without the first waitlisted person taking it.
     cancel(token: string): CancelResult {
       return db.transaction((): CancelResult => {
-        const reg = db
-          .prepare("SELECT id, event_id, name, status, cancel_token FROM registrations WHERE cancel_token = ?")
-          .get(token) as RegistrationRow | undefined;
-        if (!reg) throw new AppError("REGISTRATION_NOT_FOUND", "Registration not found");
+        const reg = findRegistrationByToken(token);
         db.prepare("DELETE FROM registrations WHERE id = ?").run(reg.id);
         if (reg.status !== "confirmed") return { promotedName: null };
 
