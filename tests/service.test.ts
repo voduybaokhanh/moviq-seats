@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../lib/db";
 import { AppError } from "../lib/errors";
 import { createSeatsService, type SeatsService } from "../lib/seats/service";
@@ -198,18 +198,18 @@ describe("promotion hook", () => {
     expect(promoted).toEqual([]);
   });
 
-  it("still completes the cancel when the hook throws", () => {
-    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("rolls the whole cancel back when the hook throws, so a change never exists without its mail", () => {
     const s = withHook(() => {
-      throw new Error("mail server down");
+      throw new Error("outbox write failed");
     });
     const ev = s.createEvent({ title: "Meetup", startsAt: STARTS, capacity: 1 });
     const a = s.signUp(ev.id, person(1));
     const b = s.signUp(ev.id, person(2));
 
-    expect(s.cancel(a.cancelToken).promotedName).toBe("Person 2");
-    expect(s.getRegistration(b.cancelToken).status).toBe("confirmed");
-    quiet.mockRestore();
+    expect(() => s.cancel(a.cancelToken)).toThrow("outbox write failed");
+
+    expect(s.getRegistration(a.cancelToken).status).toBe("confirmed");
+    expect(s.getRegistration(b.cancelToken).status).toBe("waitlisted");
   });
 });
 

@@ -89,8 +89,9 @@ export interface PromotedAttendee {
 // Someone asked for their private link again; only sent to the email that registered.
 export type LinkRequest = PromotedAttendee & { status: RegistrationStatus };
 
-// Side effects the service triggers after a change has been committed.
-// They are fire-and-forget: a failing hook never undoes or fails the change.
+// Side effects the service triggers while a change is being made, inside its transaction.
+// Hooks must only write to the same database (the mail outbox does): if one throws, the
+// whole change is rolled back, so a change never exists without the mail it promised.
 export interface SeatsHooks {
   onPromoted?: (promoted: PromotedAttendee) => void;
   onLinkRequested?: (request: LinkRequest) => void;

@@ -3,24 +3,22 @@ import { getDb } from "../db";
 import { AppError } from "../errors";
 import { clientIp, createRateLimiter, type Rule } from "../rate-limit";
 import { appUrl, getMailer, type Mail } from "../mail/mailer";
+import { drainSoon, enqueueMail } from "../mail/outbox";
 import { promotedMail, resendLinkMail } from "../mail/templates";
 import { createSeatsService } from "./service";
 
-// Fire-and-forget: the HTTP request must not wait for, or fail because of, the mail server.
-// Only the error code is logged: error messages from mail servers can contain addresses.
-function sendInBackground(mail: Mail): void {
-  getMailer()
-    .send(mail)
-    .catch((e: { code?: string }) => {
-      console.error("Mail send failed", { code: e?.code ?? "UNKNOWN" });
-    });
-}
-
 // Single entry point for route handlers and server components.
+// Mail is written to the outbox inside the transaction that causes it (see SeatsHooks);
+// a drain is scheduled for after the request, once that transaction has committed.
 export function seats() {
-  return createSeatsService(getDb(), () => new Date(), {
-    onPromoted: (p) => sendInBackground(promotedMail(p, appUrl())),
-    onLinkRequested: (r) => sendInBackground(resendLinkMail(r, appUrl())),
+  const db = getDb();
+  const queue = (mail: Mail) => {
+    enqueueMail(db, mail);
+    setImmediate(() => void drainSoon(db, getMailer()));
+  };
+  return createSeatsService(db, () => new Date(), {
+    onPromoted: (p) => queue(promotedMail(p, appUrl())),
+    onLinkRequested: (r) => queue(resendLinkMail(r, appUrl())),
   });
 }
 

@@ -19,7 +19,6 @@ import type {
   EventDetail,
   EventPage,
   EventSummary,
-  LinkRequest,
   ManagedAttendee,
   ManagedEvent,
   MyRegistration,
@@ -146,15 +145,9 @@ export function createSeatsService(
     }));
   }
 
-  // Called after the transaction committed. A broken hook must not fail the request.
+  // Runs inside the caller's write transaction (see SeatsHooks).
   function notifyPromoted(promoted: PromotedAttendee[]): void {
-    for (const p of promoted) {
-      try {
-        hooks.onPromoted?.(p);
-      } catch (e) {
-        console.error("onPromoted hook failed", e);
-      }
-    }
+    for (const p of promoted) hooks.onPromoted?.(p);
   }
 
   function findEventByManageToken(token: string): EventRow {
@@ -251,13 +244,11 @@ export function createSeatsService(
             capacity,
             event.id,
           );
-          return {
-            eventId: event.id,
-            promoted: promoteFromWaitlist(event.id, capacity - event.confirmed_count),
-          };
+          const promoted = promoteFromWaitlist(event.id, capacity - event.confirmed_count);
+          notifyPromoted(promoted);
+          return { eventId: event.id, promoted };
         })
         .immediate();
-      notifyPromoted(promoted);
       return { ...toSummary(findEvent(eventId)), promotedCount: promoted.length };
     },
 
@@ -370,29 +361,26 @@ export function createSeatsService(
     // so the response cannot be used to find out who signed up.
     requestLink(eventId: string, input: unknown): void {
       const { email } = parse(resendLinkSchema, input);
-      const event = findEvent(eventId);
-      const reg = db
-        .prepare(
-          "SELECT name, status, cancel_token FROM registrations WHERE event_id = ? AND email = ?",
-        )
-        .get(eventId, email) as
-        | { name: string; status: RegistrationStatus; cancel_token: string }
-        | undefined;
-      if (!reg) return;
-      const request: LinkRequest = {
-        name: reg.name,
-        email,
-        status: reg.status,
-        cancelToken: reg.cancel_token,
-        eventId,
-        eventTitle: event.title,
-        eventStartsAt: event.starts_at,
-      };
-      try {
-        hooks.onLinkRequested?.(request);
-      } catch (e) {
-        console.error("onLinkRequested hook failed", e);
-      }
+      db.transaction(() => {
+        const event = findEvent(eventId);
+        const reg = db
+          .prepare(
+            "SELECT name, status, cancel_token FROM registrations WHERE event_id = ? AND email = ?",
+          )
+          .get(eventId, email) as
+          | { name: string; status: RegistrationStatus; cancel_token: string }
+          | undefined;
+        if (!reg) return;
+        hooks.onLinkRequested?.({
+          name: reg.name,
+          email,
+          status: reg.status,
+          cancelToken: reg.cancel_token,
+          eventId,
+          eventTitle: event.title,
+          eventStartsAt: event.starts_at,
+        });
+      }).immediate();
     },
 
     // Delete + promote happen in one transaction, so a seat is never freed
@@ -402,12 +390,12 @@ export function createSeatsService(
         .transaction((): PromotedAttendee[] => {
           const reg = findRegistrationByToken(token);
           db.prepare("DELETE FROM registrations WHERE id = ?").run(reg.id);
-          return reg.status === "confirmed"
-            ? promoteFromWaitlist(reg.event_id, 1)
-            : [];
+          const promoted =
+            reg.status === "confirmed" ? promoteFromWaitlist(reg.event_id, 1) : [];
+          notifyPromoted(promoted);
+          return promoted;
         })
         .immediate();
-      notifyPromoted(promoted);
       return { promotedName: promoted[0]?.name ?? null };
     },
   };
